@@ -76,6 +76,10 @@
           <view class="info-line note-line" wx:if="{{item.note}}">📝 备注：{{item.note}}</view>
         </view>
 
+        <view class="staff-summary">
+          <view class="staff-row"><text class="staff-label">裁判</text><view class="staff-tags"><text class="staff-tag" wx:for="{{item.referees}}" wx:for-item="name" wx:key="*this">{{name}}</text><text class="staff-empty" wx:if="{{!item.referees.length}}">待指派</text></view><text class="staff-count">{{item.referees.length}}/3</text></view>
+          <view class="staff-row"><text class="staff-label">记录员</text><view class="staff-tags"><text class="staff-tag" wx:for="{{item.scorers}}" wx:for-item="name" wx:key="*this">{{name}}</text><text class="staff-empty" wx:if="{{!item.scorers.length}}">待指派</text></view><text class="staff-count">{{item.scorers.length}}/2</text></view>
+        </view>
         <view class="sch-actions flex-between" wx:if="{{isAdmin || item.status === 'started'}}">
           <view class="flex-row act-left">
             <text
@@ -117,7 +121,7 @@
   </view>
 
   <!-- 新增 / 编辑赛程弹窗 -->
-  <view class="modal-mask" wx:if="{{showFormModal}}" bindtap="onCloseFormModal">
+  <view class="modal-mask" wx:if="{{isAdmin && showFormModal}}" bindtap="onCloseFormModal">
     <view class="modal-box" catchtap="noop">
       <view class="modal-title">{{editingId ? '编辑赛程安排' : '新增赛程安排'}}</view>
 
@@ -196,6 +200,19 @@
             data-field="note"
             bindinput="onFormInput"
           />
+        </view>
+        <text class="f-label">执裁人员（现场技术台）</text>
+        <view class="staff-section">
+          <view class="staff-row"><text class="staff-label">裁判</text><text class="staff-count {{form.referees.length >= 3 ? 'full' : ''}}">{{form.referees.length}}/3</text></view>
+          <view class="staff-tags"><view class="staff-tag" wx:for="{{form.referees}}" wx:key="*this">{{item}}<text class="staff-remove" data-kind="referees" data-index="{{index}}" bindtap="onRemoveStaff">×</text></view><text wx:if="{{!form.referees.length}}" class="staff-empty">待指派</text></view>
+          <view class="staff-add"><input placeholder-class="input-placeholder" class="f-input" placeholder="输入裁判姓名" value="{{staffDraft.referees}}" data-kind="referees" bindinput="onStaffInput" bindconfirm="onAddStaff" /><button class="staff-add-btn" disabled="{{form.referees.length >= 3}}" data-kind="referees" bindtap="onAddStaff">添加</button></view>
+          <text class="staff-limit {{form.referees.length >= 3 ? 'full' : ''}}">最多添加 3 名裁判{{form.referees.length >= 3 ? '，已达上限' : ''}}</text>
+        </view>
+        <view class="staff-section">
+          <view class="staff-row"><text class="staff-label">记录员</text><text class="staff-count {{form.scorers.length >= 2 ? 'full' : ''}}">{{form.scorers.length}}/2</text></view>
+          <view class="staff-tags"><view class="staff-tag" wx:for="{{form.scorers}}" wx:key="*this">{{item}}<text class="staff-remove" data-kind="scorers" data-index="{{index}}" bindtap="onRemoveStaff">×</text></view><text wx:if="{{!form.scorers.length}}" class="staff-empty">待指派</text></view>
+          <view class="staff-add"><input placeholder-class="input-placeholder" class="f-input" placeholder="输入记录员姓名" value="{{staffDraft.scorers}}" data-kind="scorers" bindinput="onStaffInput" bindconfirm="onAddStaff" /><button class="staff-add-btn" disabled="{{form.scorers.length >= 2}}" data-kind="scorers" bindtap="onAddStaff">添加</button></view>
+          <text class="staff-limit {{form.scorers.length >= 2 ? 'full' : ''}}">最多添加 2 名记录员{{form.scorers.length >= 2 ? '，已达上限' : ''}}</text>
         </view>
       </scroll-view>
 

@@ -7,6 +7,18 @@ const KEYS = {
 
 // 与小程序 input maxlength 一致，按 JavaScript UTF-16 长度计数。
 const TEAM_NAME_MAX_LENGTH = 24;
+const STAFF_LIMITS = { referees: 3, scorers: 2 };
+
+function normalizeStaff(values, kind) {
+  if (!Object.prototype.hasOwnProperty.call(STAFF_LIMITS, kind)) throw new Error('无效的执裁人员类型');
+  const names = [...new Set((Array.isArray(values) ? values : [])
+    .filter((v) => typeof v === 'string').map((v) => v.trim()).filter(Boolean))];
+  if (names.length > STAFF_LIMITS[kind]) throw new Error(`最多添加 ${STAFF_LIMITS[kind]} 名${kind === 'referees' ? '裁判' : '记录员'}`);
+  return names;
+}
+function normalizeOfficials(record) {
+  return { ...record, referees: normalizeStaff(record.referees, 'referees'), scorers: normalizeStaff(record.scorers, 'scorers') };
+}
 
 function uid(prefix) {
   return `${prefix}_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
@@ -34,45 +46,51 @@ function buildSeedSchedules() {
   return [
     {
       id: 'sch_seed_1',
-      title: '周中约战 · 三番决胜场',
+      title: 'CUIT 软工 vs 大气 · 三番决胜场',
       date: formatDate(in3Hours),
       time: `${String(in3Hours.getHours()).padStart(2, '0')}:30`,
       venue: '奥体中心室内篮球馆 2号场',
       homeTeamId: 'team_thunder',
-      homeTeamName: '雷霆兄弟队',
+      homeTeamName: '软工',
       awayTeamId: 'team_storm',
-      awayTeamName: '疾风突击队',
+      awayTeamName: '大气',
       note: '主队穿橙/深色球衣，提前15分钟到场热身',
+      referees: ['张伟', '李强', '王峰'],
+      scorers: ['赵敏', '陈曦'],
       status: 'upcoming',
       matchId: '',
       createdAt: Date.now()
     },
     {
       id: 'sch_seed_2',
-      title: '周末社区邀请赛 · 第1轮',
+      title: 'CUIT 大气 vs 软工 · 周末邀请赛',
       date: formatDate(in2Days),
       time: '19:30',
       venue: '滨江体育公园灯光球场 A场',
       homeTeamId: 'team_storm',
-      homeTeamName: '疾风突击队',
+      homeTeamName: '大气',
       awayTeamId: 'team_thunder',
-      awayTeamName: '雷霆兄弟队',
+      awayTeamName: '软工',
       note: '4节制全场，每节10分钟',
+      referees: ['陈涛', '刘杰'],
+      scorers: ['孙倩'],
       status: 'upcoming',
       matchId: '',
       createdAt: Date.now() - 1000
     },
     {
       id: 'sch_seed_3',
-      title: '月度积分赛 · 焦点战',
+      title: 'CUIT 软工 vs 大气 · 月度积分赛',
       date: formatDate(in5Days),
       time: '20:00',
       venue: '星光运动中心 1号主场',
       homeTeamId: 'team_thunder',
-      homeTeamName: '雷霆兄弟队',
-      awayTeamId: '',
-      awayTeamName: '城市猎人队',
-      note: '客队为特邀外卡球队，赛前现场录入名单',
+      homeTeamName: '软工',
+      awayTeamId: 'team_storm',
+      awayTeamName: '大气',
+      note: '双方按球队库名单参赛，前五人为首发',
+      referees: ['李强', '王峰'],
+      scorers: ['赵敏', '孙倩'],
       status: 'upcoming',
       matchId: '',
       createdAt: Date.now() - 2000
@@ -84,7 +102,7 @@ function buildSeedData() {
   const teams = [
     {
       id: 'team_thunder',
-      name: '雷霆兄弟队',
+      name: '软工',
       logo: '',
       color: '#EA580C',
       players: [
@@ -92,12 +110,15 @@ function buildSeedData() {
         { id: 'rp_2', number: '11', name: '林子豪', position: 'SG', height: '183', weight: '76', bio: '底角冷血三分射手，无球跑位积极' },
         { id: 'rp_3', number: '23', name: '周凯文', position: 'SF', height: '188', weight: '84', bio: '全能锋线核心，能突能投，关键球稳健' },
         { id: 'rp_4', number: '34', name: '张大鹏', position: 'PF', height: '191', weight: '90', bio: '强硬内线蓝领，擅长护框封盖与二次进攻' },
-        { id: 'rp_5', number: '15', name: '王志远', position: 'C', height: '195', weight: '96', bio: '禁区篮板怪兽，前场板拼抢凶悍' }
+        { id: 'rp_5', number: '15', name: '王志远', position: 'C', height: '195', weight: '96', bio: '禁区篮板怪兽，前场板拼抢凶悍' },
+        { id: 'rp_11', number: '8', name: '李泽宇', position: 'SG', height: '181', weight: '74', bio: '替补后卫，擅长接球投篮' },
+        { id: 'rp_12', number: '9', name: '赵天', position: 'SF', height: '185', weight: '80', bio: '轮换锋线，积极拼抢篮板' },
+        { id: 'rp_13', number: '21', name: '周航', position: 'PF', height: '190', weight: '88', bio: '替补内线，擅长协防' }
       ]
     },
     {
       id: 'team_storm',
-      name: '疾风突击队',
+      name: '大气',
       logo: '',
       color: '#2563EB',
       players: [
@@ -105,7 +126,10 @@ function buildSeedData() {
         { id: 'rp_7', number: '9', name: '孙浩然', position: 'SG', height: '182', weight: '75', bio: '急停跳投稳定，外线火力支援点' },
         { id: 'rp_8', number: '24', name: '刘振宇', position: 'SF', height: '187', weight: '82', bio: '头号得分手，持球单打与三分兼备' },
         { id: 'rp_9', number: '10', name: '吴嘉诚', position: 'PF', height: '189', weight: '86', bio: '机动型四号位，擅长协防与空切终结' },
-        { id: 'rp_10', number: '0', name: '郑海洋', position: 'C', height: '194', weight: '94', bio: '防守大闸，篮板与盖帽输出稳定' }
+        { id: 'rp_10', number: '0', name: '郑海洋', position: 'C', height: '194', weight: '94', bio: '防守大闸，篮板与盖帽输出稳定' },
+        { id: 'rp_14', number: '5', name: '何鑫', position: 'SG', height: '180', weight: '73', bio: '替补得分后卫' },
+        { id: 'rp_15', number: '12', name: '冯宇', position: 'SF', height: '186', weight: '81', bio: '轮换锋线，攻防积极' },
+        { id: 'rp_16', number: '33', name: '许阳', position: 'C', height: '193', weight: '92', bio: '替补中锋，保护篮板' }
       ]
     }
   ];
@@ -134,7 +158,7 @@ function buildSeedData() {
     }))
   });
 
-  // Match 1: 雷霆兄弟队 vs 疾风突击队 (44 : 38)
+  // Match 1: 软工 vs 大气 (37 : 33)
   const m1Raw = [
     // Q1
     ['Q1', 'home', 'm1_rp_1', '3pm'],
@@ -209,7 +233,7 @@ function buildSeedData() {
     ['Q4', 'home', 'm1_rp_1', 'fta_miss']
   ];
 
-  // Match 2: 疾风突击队 vs 雷霆兄弟队 (33 : 29)
+  // Match 2: 大气 vs 软工 (28 : 23)
   const baseTime2 = Date.now() - 1000 * 60 * 60 * 18;
   const m2Raw = [
     ['Q1', 'home', 'm2_rp_8', '3pm'],
@@ -260,7 +284,7 @@ function buildSeedData() {
   const matches = [
     {
       id: 'match_seed_2',
-      title: '周末野球馆二番战',
+      title: 'CUIT 大气 vs 软工 · 二番战',
       date: formatDate(d2),
       createdAt: baseTime2,
       status: 'finished',
@@ -271,7 +295,7 @@ function buildSeedData() {
     },
     {
       id: 'match_seed_1',
-      title: '周五晚灯光场揭幕战',
+      title: 'CUIT 软工 vs 大气 · 揭幕战',
       date: formatDate(d1),
       createdAt: baseTime1,
       status: 'finished',
@@ -402,11 +426,13 @@ function updateRosterPlayer(teamId, playerId, patch) {
 
 function getMatches() {
   ensureInitialized();
-  return wx.getStorageSync(KEYS.MATCHES) || [];
+  const list = wx.getStorageSync(KEYS.MATCHES);
+  return (Array.isArray(list) ? list : []).map(normalizeOfficials);
 }
 
 function saveMatches(matches) {
-  wx.setStorageSync(KEYS.MATCHES, matches);
+  const normalized = matches.map(normalizeOfficials);
+  wx.setStorageSync(KEYS.MATCHES, normalized);
 }
 
 function getMatchById(matchId) {
@@ -415,6 +441,7 @@ function getMatchById(matchId) {
 }
 
 function upsertMatch(match) {
+  match = normalizeOfficials(match);
   const matches = getMatches();
   const idx = matches.findIndex((m) => m.id === match.id);
   if (idx >= 0) {
@@ -433,11 +460,13 @@ function deleteMatch(matchId) {
 
 function getSchedules() {
   ensureInitialized();
-  return wx.getStorageSync(KEYS.SCHEDULES) || [];
+  const list = wx.getStorageSync(KEYS.SCHEDULES);
+  return (Array.isArray(list) ? list : []).map(normalizeOfficials);
 }
 
 function saveSchedules(schedules) {
-  wx.setStorageSync(KEYS.SCHEDULES, schedules);
+  const normalized = schedules.map(normalizeOfficials);
+  wx.setStorageSync(KEYS.SCHEDULES, normalized);
 }
 
 function getScheduleById(scheduleId) {
@@ -446,6 +475,7 @@ function getScheduleById(scheduleId) {
 }
 
 function upsertSchedule(schedule) {
+  schedule = normalizeOfficials(schedule);
   const list = getSchedules();
   const idx = list.findIndex((s) => s.id === schedule.id);
   if (idx >= 0) {
@@ -463,6 +493,7 @@ function deleteSchedule(scheduleId) {
 }
 
 module.exports = {
+  STAFF_LIMITS, normalizeStaff, normalizeOfficials,
   TEAM_NAME_MAX_LENGTH,
   uid,
   formatDate,

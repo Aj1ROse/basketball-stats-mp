@@ -26,6 +26,7 @@ Page({
     filteredSchedules: [],
     showFormModal: false,
     editingId: '',
+    staffDraft: { referees: '', scorers: '' },
     form: {
       title: '',
       date: '',
@@ -35,7 +36,7 @@ Page({
       homeTeamName: '',
       awayTeamId: '',
       awayTeamName: '',
-      note: ''
+      note: '', referees: [], scorers: []
     }
   },
 
@@ -53,7 +54,9 @@ Page({
   },
 
   loadSchedules() {
-    const raw = storage.getSchedules();
+    let raw;
+    try { raw = storage.getSchedules(); }
+    catch (err) { wx.showToast({ title: err.message, icon: 'none' }); return; }
     const nowMs = Date.now();
 
     const enriched = raw.map((item) => {
@@ -118,6 +121,7 @@ Page({
     this.setData({
       showFormModal: true,
       editingId: '',
+      staffDraft: { referees: '', scorers: '' },
       form: {
         title: '',
         date: storage.formatDate(tomorrow),
@@ -127,7 +131,7 @@ Page({
         homeTeamName: teams[0] ? teams[0].name : '',
         awayTeamId: teams[1] ? teams[1].id : '',
         awayTeamName: teams[1] ? teams[1].name : '',
-        note: ''
+        note: '', referees: [], scorers: []
       }
     });
   },
@@ -140,6 +144,7 @@ Page({
     this.setData({
       showFormModal: true,
       editingId: target.id,
+      staffDraft: { referees: '', scorers: '' },
       form: {
         title: target.title || '',
         date: target.date || storage.formatDate(new Date()),
@@ -149,17 +154,20 @@ Page({
         homeTeamName: target.homeTeamName || '',
         awayTeamId: target.awayTeamId || '',
         awayTeamName: target.awayTeamName || '',
-        note: target.note || ''
+        note: target.note || '', referees: target.referees.slice(), scorers: target.scorers.slice()
       }
     });
   },
 
   onCloseFormModal() {
+    if (!auth.requireAdmin('编辑赛程')) return;
     this.setData({ showFormModal: false });
   },
 
   onFormInput(e) {
+    if (!auth.requireAdmin('编辑赛程')) return;
     const field = e.currentTarget.dataset.field;
+    if (!['title', 'venue', 'note', 'homeTeamName', 'awayTeamName'].includes(field)) return;
     const patch = { [`form.${field}`]: e.detail.value };
     if (field === 'homeTeamName') patch['form.homeTeamId'] = '';
     if (field === 'awayTeamName') patch['form.awayTeamId'] = '';
@@ -167,14 +175,17 @@ Page({
   },
 
   onDateChange(e) {
+    if (!auth.requireAdmin('编辑赛程')) return;
     this.setData({ 'form.date': e.detail.value });
   },
 
   onTimeChange(e) {
+    if (!auth.requireAdmin('编辑赛程')) return;
     this.setData({ 'form.time': e.detail.value });
   },
 
   onPickRosterTeam(e) {
+    if (!auth.requireAdmin('编辑赛程')) return;
     const side = e.currentTarget.dataset.side;
     const teams = storage.getTeams();
     if (!teams.length) {
@@ -184,7 +195,9 @@ Page({
     wx.showActionSheet({
       itemList: teams.map((t) => `${t.name} (${t.players.length}人)`),
       success: (res) => {
+        if (!auth.requireAdmin('编辑赛程')) return;
         const picked = teams[res.tapIndex];
+        if (!picked) return;
         if (side === 'home') {
           this.setData({
             'form.homeTeamId': picked.id,
@@ -226,12 +239,15 @@ Page({
       awayTeamId: form.awayTeamId || '',
       awayTeamName,
       note: (form.note || '').trim(),
+      referees: form.referees,
+      scorers: form.scorers,
       status: existing ? existing.status : 'upcoming',
       matchId: existing ? existing.matchId : '',
       createdAt: existing ? existing.createdAt : Date.now()
     };
 
-    storage.upsertSchedule(schedule);
+    try { storage.upsertSchedule(schedule); }
+    catch (err) { wx.showToast({ title: err.message, icon: 'none' }); return; }
     this.setData({ showFormModal: false });
     this.loadSchedules();
     wx.showToast({ title: editingId ? '赛程已更新' : '赛程已添加', icon: 'success' });
@@ -245,7 +261,7 @@ Page({
       content: `确定删除「${title}」的赛程安排吗？`,
       confirmColor: theme.dialogColor(true),
       success: (res) => {
-        if (res.confirm) {
+        if (res.confirm && auth.requireAdmin('删除赛程')) {
           storage.deleteSchedule(id);
           this.loadSchedules();
           wx.showToast({ title: '已删除', icon: 'success' });
@@ -275,6 +291,35 @@ Page({
         ? `/pages/match-live/match-live?id=${m.id}`
         : `/pages/match-detail/match-detail?id=${m.id}`;
     wx.navigateTo({ url });
+  },
+
+  onStaffInput(e) {
+    if (!auth.requireAdmin('编辑执裁人员')) return;
+    const { kind } = e.currentTarget.dataset;
+    if (!Object.prototype.hasOwnProperty.call(storage.STAFF_LIMITS, kind)) return;
+    this.setData({ [`staffDraft.${kind}`]: e.detail.value });
+  },
+
+  onAddStaff(e) {
+    if (!auth.requireAdmin('编辑执裁人员')) return;
+    const { kind } = e.currentTarget.dataset;
+    if (!Object.prototype.hasOwnProperty.call(storage.STAFF_LIMITS, kind)) return;
+    const label = kind === 'referees' ? '裁判' : '记录员';
+    const name = (this.data.staffDraft[kind] || '').trim();
+    const names = this.data.form[kind] || [];
+    if (names.length >= storage.STAFF_LIMITS[kind]) {
+      wx.showToast({ title: `最多添加 ${storage.STAFF_LIMITS[kind]} 名${label}`, icon: 'none' }); return;
+    }
+    if (!name) { wx.showToast({ title: `请输入${label}姓名`, icon: 'none' }); return; }
+    if (names.includes(name)) { wx.showToast({ title: `该${label}已添加`, icon: 'none' }); return; }
+    this.setData({ [`form.${kind}`]: storage.normalizeStaff([...names, name], kind), [`staffDraft.${kind}`]: '' });
+  },
+
+  onRemoveStaff(e) {
+    if (!auth.requireAdmin('编辑执裁人员')) return;
+    const { kind, index } = e.currentTarget.dataset;
+    if (!Object.prototype.hasOwnProperty.call(storage.STAFF_LIMITS, kind)) return;
+    this.setData({ [`form.${kind}`]: (this.data.form[kind] || []).filter((_, i) => i !== Number(index)) });
   },
 
   noop() {}

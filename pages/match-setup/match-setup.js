@@ -1,6 +1,7 @@
 const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const auth = require('../../utils/auth');
+const stats = require('../../utils/stats');
 
 Page({
   onShow() {
@@ -14,6 +15,8 @@ Page({
   data: {
     theme: 'theme-v1',
     fromScheduleId: '',
+    referees: [],
+    scorers: [],
     title: '',
     date: '',
     rosterTeams: [],
@@ -52,6 +55,8 @@ Page({
 
         this.setData({
           fromScheduleId: sch.id,
+          referees: sch.referees.slice(),
+          scorers: sch.scorers.slice(),
           title: sch.title || `${sch.homeTeamName} vs ${sch.awayTeamName}`,
           date: sch.date || today,
           rosterTeams: teams,
@@ -97,20 +102,24 @@ Page({
   },
 
   onTitleInput(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     this.setData({ title: e.detail.value });
   },
 
   onDateChange(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     this.setData({ date: e.detail.value });
   },
 
   onTeamNameInput(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const side = e.currentTarget.dataset.side;
     const key = side === 'home' ? 'homeTeam.name' : 'awayTeam.name';
     this.setData({ [key]: e.detail.value });
   },
 
   onImportTeam(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const side = e.currentTarget.dataset.side;
     const teams = storage.getTeams();
     if (!teams.length) {
@@ -120,6 +129,7 @@ Page({
     wx.showActionSheet({
       itemList: teams.map((t) => `${t.name} (${t.players.length}人)`),
       success: (res) => {
+        if (!auth.requireAdmin('配置比赛')) return;
         const picked = teams[res.tapIndex];
         const cloned = this.cloneRosterTeam(picked, side === 'home' ? 'h' : 'a');
         const key = side === 'home' ? 'homeTeam' : 'awayTeam';
@@ -129,6 +139,7 @@ Page({
   },
 
   onQuickFill(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const side = e.currentTarget.dataset.side;
     const prefix = side === 'home' ? '主队' : '客队';
     const sampleNumbers = side === 'home' ? ['1', '3', '7', '11', '23'] : ['0', '5', '8', '10', '24'];
@@ -144,12 +155,14 @@ Page({
   },
 
   onDraftInput(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const { side, field } = e.currentTarget.dataset;
     const key = side === 'home' ? `homeDraft.${field}` : `awayDraft.${field}`;
     this.setData({ [key]: e.detail.value });
   },
 
   onAddPlayer(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const side = e.currentTarget.dataset.side;
     const draft = side === 'home' ? this.data.homeDraft : this.data.awayDraft;
     const number = (draft.number || '').trim();
@@ -184,6 +197,7 @@ Page({
   },
 
   onRemovePlayer(e) {
+    if (!auth.requireAdmin('配置比赛')) return;
     const { side, id } = e.currentTarget.dataset;
     const team = side === 'home' ? this.data.homeTeam : this.data.awayTeam;
     const nextPlayers = team.players.filter((p) => p.id !== id);
@@ -202,13 +216,18 @@ Page({
       return;
     }
 
-    const match = {
+    let officials;
+    try { officials = storage.normalizeOfficials(this.data); }
+    catch (err) { wx.showToast({ title: err.message, icon: 'none' }); return; }
+    const match = stats.normalizeLiveMatch({
       id: storage.uid('match'),
       title: (title || '').trim() || `${homeName} vs ${awayName}`,
       date: date || storage.formatDate(new Date()),
       createdAt: Date.now(),
       status: 'live',
       currentQuarter: 'Q1',
+      referees: officials.referees,
+      scorers: officials.scorers,
       homeTeam: {
         ...homeTeam,
         name: homeName
@@ -218,7 +237,7 @@ Page({
         name: awayName
       },
       events: []
-    };
+    });
 
     storage.upsertMatch(match);
 

@@ -1,4 +1,123 @@
 const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4', 'OT'];
+const FOUL_OUT_LIMIT = 5;
+const FOUL_OUT_MESSAGE = '该球员已 5 犯离场，请点击换人';
+const LAST_TWO_TIMEOUT_MESSAGE = 'FIBA 规则：第 4 节最后 2 分钟最多使用 2 次暂停';
+
+function isQuarter(q) {
+  return typeof q === 'string' && (/^Q[1-4]$/.test(q) || /^OT(?:[2-9]|[1-9]\d+)?$/.test(q));
+}
+function quarterOrder(q) {
+  return q.startsWith('Q') ? Number(q.slice(1)) : 4 + (Number(q.slice(2)) || 1);
+}
+function quarterDuration(q) { return /^OT/.test(q) ? 300 : 600; }
+function nextQuarter(q) {
+  if (!isQuarter(q)) return 'Q1';
+  const order = quarterOrder(q) + 1;
+  return order <= 4 ? `Q${order}` : order === 5 ? 'OT' : `OT${order - 4}`;
+}
+function isFouledOut(player) { return !!player && Number(player.pf) >= FOUL_OUT_LIMIT; }
+function createClock(quarter = 'Q1', now = Date.now()) {
+  return { quarter, remainingSeconds: quarterDuration(quarter), running: false, pauseReason: 'idle', expired: false, updatedAt: now };
+}
+// updatedAt is a millisecond anchor. Only whole elapsed seconds advance it;
+// delayed callbacks and lifecycle saves therefore never lose fractional time.
+function advanceClock(clock, now) {
+  const next = { ...clock };
+  if (!next.running) return next;
+  if (now < next.updatedAt) { next.updatedAt = now; return next; }
+  const elapsed = Math.max(0, Math.floor((now - next.updatedAt) / 1000));
+  next.remainingSeconds = Math.max(0, next.remainingSeconds - elapsed);
+  next.updatedAt += elapsed * 1000;
+  if (next.remainingSeconds === 0) {
+    next.running = false; next.expired = true; next.pauseReason = 'expired';
+  }
+  return next;
+}
+function normalizeOnCourt(match, source) {
+  const result = {};
+  ['home', 'away'].forEach((side) => {
+    const players = (side === 'home' ? match.homeTeam : match.awayTeam).players || [];
+    const valid = new Set(players.map((p) => p.id));
+    const ids = source && Array.isArray(source[side]) ? source[side] : players.slice(0, 5).map((p) => p.id);
+    result[side] = [...new Set(ids.filter((id) => typeof id === 'string' && valid.has(id)))].slice(0, 5);
+  });
+  return result;
+}
+function normalizeLiveMatch(match, now = Date.now()) {
+  const quarter = isQuarter(match.currentQuarter) ? match.currentQuarter : 'Q1';
+  const raw = match.clock;
+  let clock = createClock(quarter, now);
+  if (raw && raw.quarter === quarter && Number.isFinite(raw.remainingSeconds)) {
+    const remainingSeconds = Math.max(0, Math.min(quarterDuration(quarter), Math.floor(raw.remainingSeconds)));
+    const expired = remainingSeconds === 0;
+    clock = { ...clock, remainingSeconds, expired,
+      running: raw.running === true && !expired && Number.isFinite(raw.updatedAt) && match.status !== 'finished',
+      pauseReason: expired ? 'expired' : (raw.pauseReason || 'idle'),
+      updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : now };
+  }
+  const onCourt = normalizeOnCourt(match, match.onCourt);
+  return { ...match, currentQuarter: quarter, clock, onCourt,
+    initialOnCourt: normalizeOnCourt(match, match.initialOnCourt || onCourt),
+    timeouts: Array.isArray(match.timeouts) ? match.timeouts : [],
+    substitutions: Array.isArray(match.substitutions) ? match.substitutions : [] };
+}
+function timeoutStage(q) { return q === 'Q1' || q === 'Q2' ? 'half1' : q === 'Q3' || q === 'Q4' ? 'half2' : q; }
+// FIBA OBR 18.2.5: 2 / 3 / 1, no carry-over; unused third is unavailable
+// at Q4 <=120s, even if no previous timeout was taken in the second half.
+function getTimeoutState(match, side, quarter = match.currentQuarter || 'Q1', seconds) {
+  const clockSeconds = Number.isFinite(seconds) ? seconds : match.clock ? match.clock.remainingSeconds : quarterDuration(quarter);
+  const stage = timeoutStage(quarter), quota = stage === 'half1' ? 2 : stage === 'half2' ? 3 : 1;
+  const all = (Array.isArray(match.timeouts) ? match.timeouts : []).filter((t) => t && t.teamSide === side && isQuarter(t.quarter));
+  const used = all.filter((t) => timeoutStage(t.quarter) === stage).length;
+  const lateUsed = all.filter((t) => t.quarter === 'Q4' && Number.isFinite(t.clockSeconds) && t.clockSeconds <= 120).length;
+  const inLastTwo = quarter === 'Q4' && clockSeconds <= 120;
+  const remaining = Math.max(0, Math.min(quota - used, inLastTwo ? 2 - lateUsed : quota));
+  return { quota, used, totalUsed: all.length, remaining, lateUsed, inLastTwo,
+    message: inLastTwo && lateUsed >= 2 ? LAST_TWO_TIMEOUT_MESSAGE : remaining === 0 ? 'FIBA 规则：本阶段暂停次数已用完' : '' };
+}
+function canRecordPlayerEvent(match, playerId, type) {
+  const player = computeMatchStats(match).playerMap[playerId];
+  if (!player) return { ok: false, message: '球员不在当前阵容，请重新选择' };
+  if (isFouledOut(player)) return { ok: false, message: FOUL_OUT_MESSAGE };
+  if (!normalizeOnCourt(match, match.onCourt)[player.teamSide].includes(playerId)) return { ok: false, message: '该球员不在场上，请先换人' };
+  if (typeof type !== 'string' || !EVENT_MAP[type]) return { ok: false, message: '' };
+  if (match.clock && match.clock.expired) return { ok: false, message: '本节时间到，请切换至下一节' };
+  return { ok: true, player };
+}
+function timeline(match) {
+  const records = [];
+  [['event', match.events], ['timeout', match.timeouts], ['substitution', match.substitutions]].forEach(([kind, list]) => {
+    (Array.isArray(list) ? list : []).forEach((record, index) => records.push({ ...(record || {}), kind, index }));
+  });
+  return records.sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0) || (Number(a.sequence) || 0) - (Number(b.sequence) || 0) || a.index - b.index);
+}
+function nextSequence(match) { return Math.max(0, ...timeline(match).map((r) => Number(r.sequence) || 0)) + 1; }
+function substitute(match, side, outId, inId, record) {
+  const normalized = normalizeLiveMatch(match, record.timestamp);
+  if (!['home', 'away'].includes(side)) throw new Error('请选择有效球队');
+  const players = computeMatchStats(normalized).playerMap;
+  const incoming = players[inId], outgoing = players[outId], lineup = normalized.onCourt[side];
+  if (!outgoing || outgoing.teamSide !== side || !lineup.includes(outId) || !incoming || incoming.teamSide !== side || lineup.includes(inId)) throw new Error('请重新选择换下与换上球员');
+  if (isFouledOut(incoming)) throw new Error('该球员已 5 犯（BAN），不可换上场');
+  return { ...normalized, onCourt: { ...normalized.onCourt, [side]: lineup.map((id) => id === outId ? inId : id) },
+    substitutions: [...normalized.substitutions, { ...record, teamSide: side, outPlayerId: outId, inPlayerId: inId }] };
+}
+function removeTimelineRecord(match, record) {
+  const key = { event: 'events', timeout: 'timeouts', substitution: 'substitutions' }[record.kind];
+  if (!key) return match;
+  const list = Array.isArray(match[key]) ? match[key] : [];
+  const next = { ...match, [key]: list.filter((_, i) => i !== record.index) };
+  if (record.kind === 'substitution') {
+    const onCourt = normalizeOnCourt(match, match.initialOnCourt);
+    timeline(next).filter((r) => r.kind === 'substitution').forEach((r) => {
+      const ids = onCourt[r.teamSide];
+      if (!ids || !ids.includes(r.outPlayerId) || ids.includes(r.inPlayerId)) throw new Error('后续换人依赖该记录，请先撤销后续换人');
+      onCourt[r.teamSide] = ids.map((id) => id === r.outPlayerId ? r.inPlayerId : id);
+    });
+    next.onCourt = onCourt;
+  }
+  return next;
+}
 
 const EVENT_TYPES = [
   { key: '2pm', label: '2分中', short: '+2', group: 'shot', tone: 'make', points: 2 },
@@ -203,8 +322,9 @@ function computeMatchStats(match) {
     const teamSide = pStat.teamSide;
     activePlayerIds.add(pStat.id);
 
-    const q = QUARTERS.includes(ev.quarter) ? ev.quarter : 'Q1';
-    if (q === 'OT') hasOt = true;
+    const q = isQuarter(ev.quarter) ? ev.quarter : 'Q1';
+    if (!quarterScores[q]) { quarterScores[q] = { home: 0, away: 0 }; quarterFouls[q] = { home: 0, away: 0 }; }
+    if (q.startsWith('OT')) hasOt = true;
 
     const teamStat = teamSide === 'home' ? homeTeamStats : awayTeamStats;
 
@@ -233,8 +353,8 @@ function computeMatchStats(match) {
     });
   });
 
-  homePlayers.forEach(finalizeStatLine);
-  awayPlayers.forEach(finalizeStatLine);
+  homePlayers.forEach((p) => { finalizeStatLine(p); p.isFouledOut = isFouledOut(p); });
+  awayPlayers.forEach((p) => { finalizeStatLine(p); p.isFouledOut = isFouledOut(p); });
   finalizeStatLine(homeTeamStats);
   finalizeStatLine(awayTeamStats);
 
@@ -266,7 +386,10 @@ function computeMatchStats(match) {
   const winnerMvp = pickTopMvp(mvpCandidates.filter((p) => activePlayerIds.has(p.id)));
   const overallMvp = pickTopMvp(allPlayers.filter((p) => activePlayerIds.has(p.id)));
 
-  const activeQuarters = hasOt ? QUARTERS : QUARTERS.slice(0, 4);
+  const extraQuarters = Object.keys(quarterScores).filter((q) => /^OT\d/.test(q));
+  if (isQuarter(match.currentQuarter) && /^OT\d/.test(match.currentQuarter) && !extraQuarters.includes(match.currentQuarter)) extraQuarters.push(match.currentQuarter);
+  extraQuarters.forEach((q) => { if (!quarterScores[q]) { quarterScores[q] = { home: 0, away: 0 }; quarterFouls[q] = { home: 0, away: 0 }; } });
+  const activeQuarters = [...(hasOt || extraQuarters.length ? QUARTERS : QUARTERS.slice(0, 4)), ...extraQuarters.sort((a, b) => quarterOrder(a) - quarterOrder(b))];
   const quarterList = activeQuarters.map((q) => ({
     quarter: q,
     home: quarterScores[q].home,
@@ -678,6 +801,10 @@ function formatScheduleCountdown(dateStr, timeStr, nowMs = Date.now()) {
 }
 
 module.exports = {
+  FOUL_OUT_LIMIT, FOUL_OUT_MESSAGE, LAST_TWO_TIMEOUT_MESSAGE, isQuarter, quarterOrder,
+  quarterDuration, nextQuarter, isFouledOut, createClock, advanceClock, normalizeOnCourt,
+  normalizeLiveMatch, getTimeoutState, canRecordPlayerEvent, timeline, nextSequence,
+  substitute, removeTimelineRecord,
   QUARTERS,
   EVENT_TYPES,
   EVENT_MAP,

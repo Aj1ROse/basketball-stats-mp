@@ -136,7 +136,7 @@ const ptsAvgBoard = stats.computeLeaderboard(seedMatches, { metric: 'pts', mode:
 const ptsTotalBoard = stats.computeLeaderboard(seedMatches, { metric: 'pts', mode: 'total' });
 const fgBoard = stats.computeLeaderboard(seedMatches, { metric: 'fgPct', mode: 'avg' });
 
-assert.strictEqual(ptsAvgBoard.list.length, 10, 'All 10 seed players should be aggregated across 2 matches');
+assert.strictEqual(ptsAvgBoard.list.length, 16, 'All 16 seed players should be aggregated across 2 matches');
 assert.strictEqual(ptsAvgBoard.list[0].gp, 2, 'Top player played 2 games');
 assert.strictEqual(ptsTotalBoard.list[0].pts >= ptsTotalBoard.list[1].pts, true);
 assert.strictEqual(fgBoard.list.every((p) => p.fga >= 5), true, 'FG% board must enforce min 5 FGA threshold');
@@ -724,30 +724,30 @@ const rawTeams = () => clone(wx.getStorageSync('bball_teams_v1'));
 teamRegression('Team storage: trimmed name/logo persist; IDs, players, and other teams remain intact', () => {
   const before = storage.getTeams();
   const updated = storage.updateTeam('team_thunder', {
-    name: '  新雷霆队  ', logo: ' wxfile://saved/logo.png ', id: 'forged', players: []
+    name: '  新软工队  ', logo: ' wxfile://saved/logo.png ', id: 'forged', players: []
   });
-  assert.strictEqual(updated.name, '新雷霆队');
+  assert.strictEqual(updated.name, '新软工队');
   assert.strictEqual(updated.logo, 'wxfile://saved/logo.png');
   assert.strictEqual(updated.id, 'team_thunder');
   assert.deepStrictEqual(updated.players, before[0].players);
   assert.deepStrictEqual(rawTeams()[1], before[1]);
   delete require.cache[require.resolve('../utils/storage')];
   const reopenedStorage = require('../utils/storage');
-  assert.strictEqual(reopenedStorage.getTeams()[0].name, '新雷霆队');
+  assert.strictEqual(reopenedStorage.getTeams()[0].name, '新软工队');
   assert.strictEqual(reopenedStorage.getTeams()[0].logo, 'wxfile://saved/logo.png');
-  assert.strictEqual(storage.updateTeam('team_thunder', { name: ' 新雷霆队 ', logo: 'other.png' }).logo, 'other.png');
+  assert.strictEqual(storage.updateTeam('team_thunder', { name: ' 新软工队 ', logo: 'other.png' }).logo, 'other.png');
   assert.strictEqual(storage.updateTeam('team_thunder', { logo: '' }).logo, '');
   const legacyDuplicates = storage.getTeams();
   legacyDuplicates[1].name = legacyDuplicates[0].name;
   storage.saveTeams(legacyDuplicates);
   assert.strictEqual(storage.updateTeam('team_thunder', {
-    name: ' 新雷霆队 ', logo: 'legacy-duplicate.png'
+    name: ' 新软工队 ', logo: 'legacy-duplicate.png'
   }).logo, 'legacy-duplicate.png', 'Keeping a legacy duplicate name must still allow an image edit');
 });
 
 teamRegression('Team validation: blank, 24/25 length, duplicate, invalid logo/ID are atomic', () => {
   assert.strictEqual(storage.TEAM_NAME_MAX_LENGTH, 24);
-  for (const name of ['', ' \n ', null, 42, '队'.repeat(25), ' 疾风突击队 ']) {
+  for (const name of ['', ' \n ', null, 42, '队'.repeat(25), ' 大气 ']) {
     const before = rawTeams();
     assert.throws(() => storage.updateTeam('team_thunder', { name, logo: 'should-not-save.png' }));
     assert.deepStrictEqual(rawTeams(), before, 'Invalid patches must not partially save a logo');
@@ -804,16 +804,16 @@ teamRegression('Roster refresh: editing, player add/remove, team creation, and r
   const page = rosterPage();
   page.onToggleTeam(tap({ id: 'team_thunder' }));
   openTeam(page);
-  assert.deepStrictEqual(page.data.teamEditForm, { name: '雷霆兄弟队', logo: 'saved.png' });
+  assert.deepStrictEqual(page.data.teamEditForm, { name: '软工', logo: 'saved.png' });
   teamInput(page, '   ');
   page.onSaveTeamEdit();
   assert.strictEqual(page.data.showTeamEditModal, true);
-  teamInput(page, '疾风突击队');
+  teamInput(page, '大气');
   page.onSaveTeamEdit();
   assert.strictEqual(page.data.showTeamEditModal, true);
-  teamInput(page, ' 更名后的雷霆 ');
+  teamInput(page, ' 更名后的软工 ');
   page.onSaveTeamEdit();
-  assert.strictEqual(storage.getTeams()[0].name, '更名后的雷霆');
+  assert.strictEqual(storage.getTeams()[0].name, '更名后的软工');
   assert.strictEqual(page.data.teams[0].expanded, true);
   page.onDraftInput({ ...tap({ teamId: 'team_thunder', field: 'number' }), detail: { value: '88' } });
   page.onDraftInput({ ...tap({ teamId: 'team_thunder', field: 'name' }), detail: { value: '新球员' } });
@@ -824,7 +824,7 @@ teamRegression('Roster refresh: editing, player add/remove, team creation, and r
   assert.strictEqual(page.data.teams[0].expanded, true);
   assert.strictEqual(page.data.drafts.team_thunder.name, '');
   page.onRemovePlayer(tap({ teamId: 'team_thunder', playerId: added.id }));
-  assert.strictEqual(storage.getTeams()[0].players.length, 5);
+  assert.strictEqual(storage.getTeams()[0].players.length, 8);
   assert.strictEqual(page.data.teams[0].expanded, true);
   page.onNewTeamInput({ detail: { value: '新增队' } });
   page.onAddTeam();
@@ -853,12 +853,12 @@ teamRegression('Roster deletion: removes expanded/draft/error state; delayed vie
   openTeam(page);
   let confirm;
   wx.showModal = ({ success }) => { confirm = success; };
-  page.onDeleteTeam(tap({ id: 'team_thunder', name: '雷霆兄弟队' }));
+  page.onDeleteTeam(tap({ id: 'team_thunder', name: '软工' }));
   auth.switchToViewer();
   confirm({ confirm: true });
   assert.strictEqual(storage.getTeams().length, 2);
   auth.switchToAdmin(auth.getPasscode());
-  page.onDeleteTeam(tap({ id: 'team_thunder', name: '雷霆兄弟队' }));
+  page.onDeleteTeam(tap({ id: 'team_thunder', name: '软工' }));
   confirm({ confirm: true });
   assert.deepStrictEqual(page.data.expandedTeamIds, ['team_storm']);
   assert.strictEqual(page.data.drafts.team_thunder, undefined);
@@ -907,7 +907,7 @@ teamRegression('Team media: chooseMedia + FileSystemManager.saveFile persist onl
   assert.strictEqual(page.data.imageBusy, true);
   teamInput(page, '选图中的新名称');
   page.onSaveTeamEdit();
-  assert.strictEqual(storage.getTeams()[0].name, '雷霆兄弟队');
+  assert.strictEqual(storage.getTeams()[0].name, '软工');
   choose.success({ tempFiles: [{ tempFilePath: 'wxfile://temp.png' }] });
   assert.strictEqual(save.tempFilePath, 'wxfile://temp.png');
   assert.strictEqual(page.data.imageBusy, true);
@@ -1001,7 +1001,7 @@ teamRegression('Team image fallback: binderror uses default; replacement recover
   const page = rosterPage();
   page.onTeamLogoError(tap({ id: 'team_thunder', logo: 'broken.png' }));
   assert.strictEqual(page.data.teams[0].logoFailed, true);
-  assert.strictEqual(page.data.teams[0].initial, '雷');
+  assert.strictEqual(page.data.teams[0].initial, '软');
   assert.strictEqual(storage.getTeams()[0].logo, 'broken.png', 'Display fallback must not change data');
   openTeam(page);
   page.onTeamEditLogoError(tap({ logo: 'broken.png', session: page.data.editSession }));
@@ -1097,14 +1097,14 @@ teamRegression('Team save recovery: storage errors retain form, deleted target c
   page.onSaveTeamEdit();
   assert.strictEqual(page.data.showTeamEditModal, true);
   assert.strictEqual(page.data.teamEditForm.name, '写入失败的队名');
-  assert.strictEqual(storage.getTeams()[0].name, '雷霆兄弟队');
+  assert.strictEqual(storage.getTeams()[0].name, '软工');
   assert.ok(lastToast.includes('空间不足'));
   wx.setStorageSync = previousSet;
   storage.saveTeams(storage.getTeams().filter((t) => t.id !== 'team_thunder'));
   page.onSaveTeamEdit();
   assert.strictEqual(page.data.showTeamEditModal, false);
   assert.strictEqual(storage.getTeams().length, 1);
-  for (const name of [' ', '队'.repeat(25), ' 疾风突击队 ']) {
+  for (const name of [' ', '队'.repeat(25), ' 大气 ']) {
     page.onNewTeamInput({ detail: { value: name } });
     page.onAddTeam();
     assert.strictEqual(storage.getTeams().length, 1);
@@ -1124,7 +1124,7 @@ teamRegression('Roster data lifecycle: restore preserves surviving open IDs; cle
   auth.switchToAdmin(auth.getPasscode());
   page.onResetSeed();
   confirmed({ confirm: true });
-  assert.strictEqual(storage.getTeams()[0].name, '雷霆兄弟队');
+  assert.strictEqual(storage.getTeams()[0].name, '软工');
   assert.deepStrictEqual(page.data.expandedTeamIds, ['team_thunder']);
   page.onClearAll();
   auth.switchToViewer();
@@ -1145,7 +1145,7 @@ teamRegression('Team rename integration: current selectors/profile use new name;
   const schedules = clone(storage.getSchedules());
   const beforeBoard = stats.computeLeaderboard(history, { metric: 'pts', mode: 'avg' });
   const beforeCareer = stats.computePlayerProfileStats(history, { rosterPlayerId: 'rp_3' });
-  storage.updateTeam('team_thunder', { name: '改名后的雷霆', logo: 'saved.png' });
+  storage.updateTeam('team_thunder', { name: '改名后的软工', logo: 'saved.png' });
   assert.deepStrictEqual(storage.getMatches(), history);
   assert.deepStrictEqual(storage.getSchedules(), schedules);
   assert.deepStrictEqual(stats.computeLeaderboard(storage.getMatches(), { metric: 'pts', mode: 'avg' }), beforeBoard);
@@ -1153,30 +1153,30 @@ teamRegression('Team rename integration: current selectors/profile use new name;
   const profile = createTestPage('../pages/player-profile/player-profile');
   profile.onLoad({ teamId: 'team_thunder', playerId: 'rp_3' });
   profile.onShow();
-  assert.strictEqual(profile.data.teamName, '改名后的雷霆');
+  assert.strictEqual(profile.data.teamName, '改名后的软工');
   assert.deepStrictEqual(profile.data.career, beforeCareer);
   const schedule = createTestPage('../pages/schedule/schedule');
   schedule.onOpenCreateModal();
-  assert.strictEqual(schedule.data.form.homeTeamName, '改名后的雷霆');
+  assert.strictEqual(schedule.data.form.homeTeamName, '改名后的软工');
   assert.strictEqual(schedule.data.form.homeTeamId, 'team_thunder');
   let choices;
   wx.showActionSheet = (options) => { choices = options; };
   schedule.onPickRosterTeam(tap({ side: 'away' }));
-  assert.ok(choices.itemList[0].includes('改名后的雷霆'));
+  assert.ok(choices.itemList[0].includes('改名后的软工'));
   choices.success({ tapIndex: 0 });
   assert.strictEqual(schedule.data.form.awayTeamId, 'team_thunder');
   const setup = createTestPage('../pages/match-setup/match-setup');
   setup.onLoad({ scheduleId: 'sch_seed_1' });
-  assert.strictEqual(setup.data.homeTeam.name, '改名后的雷霆');
+  assert.strictEqual(setup.data.homeTeam.name, '改名后的软工');
   assert.strictEqual(setup.data.homeTeam.rosterTeamId, 'team_thunder');
   assert.strictEqual(setup.data.homeTeam.players[2].rosterPlayerId, 'rp_3');
   setup.onImportTeam(tap({ side: 'home' }));
-  assert.ok(choices.itemList[0].includes('改名后的雷霆'));
+  assert.ok(choices.itemList[0].includes('改名后的软工'));
   choices.success({ tapIndex: 0 });
   wx.redirectTo = () => {};
   setup.onStartMatch();
   const newMatch = storage.getMatches().find((m) => !history.some((old) => old.id === m.id));
-  assert.strictEqual(newMatch.homeTeam.name, '改名后的雷霆');
+  assert.strictEqual(newMatch.homeTeam.name, '改名后的软工');
   assert.strictEqual(newMatch.homeTeam.rosterTeamId, 'team_thunder');
   assert.deepStrictEqual(storage.getMatches().filter((m) => m.id !== newMatch.id), history);
 });
@@ -1494,7 +1494,7 @@ themeRegression('T16 original business lifecycles still load list/counts/IDs/sch
   const pages = appJson.pages.map(loadPageForTheme);
   assert.strictEqual(pages[0].data.summary.totalMatches, 2);
   assert.strictEqual(pages[1].data.counts.all, 3);
-  assert.strictEqual(pages[2].data.list.length, 10);
+  assert.strictEqual(pages[2].data.list.length, 16);
   assert.strictEqual(pages[3].data.teams.length, 2);
   assert.strictEqual(pages[3]._unloaded, false);
   assert.strictEqual(pages[4].data.fromScheduleId, 'sch_seed_1');
@@ -1776,4 +1776,403 @@ themeRegression('T25 repeated theme handlers create no timers and never call sto
   assert.strictEqual(auth.getRole(), 'admin');
 });
 
-console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups = ${7 + businessRegressionGroups + themeGroups} total groups) ---`);
+const originalRegressionGroups = regressionGroups;
+regression('V2 rules: durations, personal foul ceiling and FIBA last-two-minute boundary', () => {
+  assert.strictEqual(stats.FOUL_OUT_LIMIT, 5);
+  assert.strictEqual(stats.quarterDuration('Q1'), 600);
+  assert.strictEqual(stats.quarterDuration('Q4'), 600);
+  assert.strictEqual(stats.quarterDuration('OT'), 300);
+  assert.strictEqual(stats.quarterDuration('OT2'), 300);
+  const match = { ...matchWithEvents(), currentQuarter: 'Q4', timeouts: [] };
+  assert.strictEqual(stats.getTimeoutState(match, 'home', 'Q4', 121).remaining, 3);
+  assert.strictEqual(stats.getTimeoutState(match, 'home', 'Q4', 120).remaining, 2);
+  match.timeouts = [119, 120].map((seconds, i) => ({ id: 't' + i, teamSide: 'home', quarter: 'Q4', clockSeconds: seconds }));
+  assert.strictEqual(stats.getTimeoutState(match, 'home', 'Q4', 119).remaining, 0);
+  assert.strictEqual(stats.getTimeoutState(match, 'home', 'OT', 300).remaining, 1);
+  assert.strictEqual(stats.getTimeoutState(match, 'away', 'Q4', 119).remaining, 2);
+});
+
+// V2 uses controllable wall time, no real waiting and no third-party test dependencies.
+function v2Regression(name, run) {
+  regression(name, () => {
+    const savedStore = clone(memoryStore), savedWx = { ...wx };
+    const originals = { now: Date.now, interval: global.setInterval, clear: global.clearInterval, timeout: global.setTimeout };
+    let now = 1800000000000, nextId = 0;
+    const timers = new Map();
+    Date.now = () => now;
+    global.setInterval = (fn, ms) => { const id = ++nextId; timers.set(id, { fn, ms }); return id; };
+    global.clearInterval = (id) => timers.delete(id);
+    global.setTimeout = () => 0;
+    try {
+      storage.resetToSeedData(); auth.switchToAdmin(auth.getPasscode());
+      wx.redirectTo = () => {}; wx.navigateTo = () => {}; wx.navigateBack = () => {};
+      wx.vibrateShort = () => {}; wx.showModal = ({ success }) => success({ confirm: true });
+      run({ timers, now: () => now, advance(ms) { now += ms; [...timers.values()].forEach(({ fn }) => fn()); } });
+    } finally {
+      Date.now = originals.now; global.setInterval = originals.interval; global.clearInterval = originals.clear; global.setTimeout = originals.timeout;
+      Object.keys(memoryStore).forEach((k) => delete memoryStore[k]); Object.assign(memoryStore, savedStore);
+      Object.keys(wx).forEach((k) => delete wx[k]); Object.assign(wx, savedWx);
+    }
+  });
+}
+function liveFixture(events = []) {
+  const m = matchWithEvents(events);
+  m.status = 'live';
+  m.homeTeam.players = Array.from({ length: 8 }, (_, i) => ({ id: 'h' + (i + 1), number: String(i + 1), name: '主' + (i + 1) }));
+  m.awayTeam.players = Array.from({ length: 7 }, (_, i) => ({ id: 'a' + (i + 1), number: String(i + 1), name: '客' + (i + 1) }));
+  return m;
+}
+function livePage(match = liveFixture()) {
+  storage.saveMatches([match]);
+  const p = createTestPage('../pages/match-live/match-live');
+  p.onLoad({ id: match.id }); p.onShow();
+  return p;
+}
+const input = (value, dataset = {}) => ({ ...tap(dataset), detail: { value } });
+
+v2Regression('V2 seed: two 8-player teams, three staff schedules and unchanged main-player history', () => {
+  const teams = storage.getTeams(), games = storage.getMatches(), schedules = storage.getSchedules();
+  assert.deepStrictEqual(teams.map((t) => t.name), ['软工', '大气']);
+  teams.forEach((t) => assert.ok(t.players.length >= 7 && t.players.length <= 8));
+  schedules.forEach((s) => {
+    assert.ok(s.title.includes('软工') && s.title.includes('大气'));
+    assert.ok(['软工', '大气'].includes(s.homeTeamName) && ['软工', '大气'].includes(s.awayTeamName));
+    assert.ok(s.referees.length >= 1 && s.referees.length <= 3);
+    assert.ok(s.scorers.length >= 1 && s.scorers.length <= 2);
+  });
+  assert.deepStrictEqual(games.map((m) => [stats.computeMatchStats(m).homeScore, stats.computeMatchStats(m).awayScore]), [[28, 23], [37, 33]]);
+  games.forEach((m) => {
+    assert.ok(m.title.includes('软工') && m.title.includes('大气'));
+    assert.deepStrictEqual(stats.normalizeLiveMatch(m).onCourt.home, m.homeTeam.players.slice(0, 5).map((p) => p.id));
+  });
+  const first = stats.computeLeaderboard(games, { metric: 'pts', mode: 'avg' }).list[0];
+  assert.strictEqual(first.name, '刘振宇'); assert.strictEqual(first.displayValue, '13.5'); assert.strictEqual(first.avgEff, 12.5);
+  const forbiddenNames = [String.fromCodePoint(38647, 38662, 20804, 24351, 38431), String.fromCodePoint(30142, 39118, 31361, 20987, 38431)];
+  projectFiles().forEach((f) => forbiddenNames.forEach((n) => assert.ok(!fs.readFileSync(f).includes(Buffer.from(n)), f)));
+});
+
+v2Regression('V2 staff: old cache defaults, trim/deduplicate and atomic over-limit rejection', () => {
+  wx.setStorageSync('bball_schedules_v1', [{ id: 'legacy' }]);
+  assert.deepStrictEqual(storage.getSchedules()[0], { id: 'legacy', referees: [], scorers: [] });
+  const s = storage.upsertSchedule({ id: 'legacy', referees: [' 张伟 ', '', '张伟', null, '李强'], scorers: [' 赵敏 ', ' ', '赵敏'] });
+  assert.deepStrictEqual(s.referees, ['张伟', '李强']); assert.deepStrictEqual(s.scorers, ['赵敏']);
+  const before = clone(storage.getSchedules());
+  assert.throws(() => storage.upsertSchedule({ id: 'legacy', referees: ['1', '2', '3', '4'] }), /最多.*3.*裁判/);
+  assert.throws(() => storage.saveSchedules([{ id: 'other' }, { id: 'legacy', scorers: ['1', '2', '3'] }]), /最多.*2.*记录员/);
+  assert.deepStrictEqual(storage.getSchedules(), before);
+  wx.setStorageSync('bball_schedules_v1', [{ id: 'legacy', referees: [' A ', 'A', ' ', 'B'], scorers: [' C '] }]);
+  assert.deepStrictEqual(storage.getScheduleById('legacy').referees, ['A', 'B']);
+  wx.setStorageSync('bball_schedules_v1', [{ id: 'too-many', referees: ['1', '2', '3', '4'] }]);
+  assert.throws(() => storage.getSchedules(), /最多/);
+});
+
+v2Regression('V2 schedule: staff input/add/remove, limits and schedule-to-setup-to-match persistence', () => {
+  const p = createTestPage('../pages/schedule/schedule'); p.onShow(); p.onOpenCreateModal();
+  p.onStaffInput(input(' 张伟 ', { kind: 'referees' })); p.onAddStaff(tap({ kind: 'referees' }));
+  p.onStaffInput(input('张伟', { kind: 'referees' })); p.onAddStaff(tap({ kind: 'referees' }));
+  assert.deepStrictEqual(p.data.form.referees, ['张伟']); assert.ok(lastToast.includes('已添加'));
+  ['李强', '王峰', '第四人'].forEach((n) => { p.onStaffInput(input(n, { kind: 'referees' })); p.onAddStaff(tap({ kind: 'referees' })); });
+  assert.strictEqual(p.data.form.referees.length, 3); assert.ok(lastToast.includes('最多添加 3 名裁判'));
+  p.onRemoveStaff(tap({ kind: 'referees', index: 1 })); assert.deepStrictEqual(p.data.form.referees, ['张伟', '王峰']);
+  ['赵敏', '陈曦', '第三人'].forEach((n) => { p.onStaffInput(input(n, { kind: 'scorers' })); p.onAddStaff(tap({ kind: 'scorers' })); });
+  assert.strictEqual(p.data.form.scorers.length, 2); assert.ok(lastToast.includes('最多添加 2 名记录员'));
+  p.onSaveSchedule(); const sch = storage.getSchedules()[0];
+  p.onOpenEditModal(tap({ id: sch.id })); assert.deepStrictEqual(p.data.form.scorers, ['赵敏', '陈曦']);
+  const setup = createTestPage('../pages/match-setup/match-setup'); setup.onLoad({ scheduleId: sch.id });
+  assert.deepStrictEqual(setup.data.referees, ['张伟', '王峰']); setup.onStartMatch();
+  const m = storage.getMatchById(storage.getScheduleById(sch.id).matchId);
+  assert.deepStrictEqual(m.referees, sch.referees); assert.deepStrictEqual(m.scorers, sch.scorers);
+  assert.strictEqual(m.onCourt.home.length, 5); assert.strictEqual(m.clock.remainingSeconds, 600);
+  const detail = createTestPage('../pages/match-detail/match-detail'); detail.data.matchId = m.id; detail.loadDetail();
+  assert.deepStrictEqual(detail.data.match.scorers, sch.scorers);
+});
+
+v2Regression('V2 lineup: roster order, short roster, legacy cache and invalid IDs', () => {
+  const m = liveFixture([event('h5', '3pm')]);
+  const p = livePage(m);
+  assert.deepStrictEqual(p.data.activePlayers.map((x) => x.id), ['h1', 'h2', 'h3', 'h4', 'h5']);
+  assert.deepStrictEqual(storage.getMatchById(m.id).onCourt.away, ['a1', 'a2', 'a3', 'a4', 'a5']);
+  assert.strictEqual(p.data.homeScore, 3);
+  const short = matchWithEvents(); assert.deepStrictEqual(stats.normalizeLiveMatch(short).onCourt.home, ['h1', 'h2']);
+  m.onCourt = { home: ['h3', 'h3', 'a1', 'missing', 'h2', 'h4', 'h5', 'h1', 'h6'] };
+  assert.deepStrictEqual(stats.normalizeLiveMatch(m).onCourt.home, ['h3', 'h2', 'h4', 'h5', 'h1']);
+  assert.deepStrictEqual(stats.normalizeLiveMatch(m).onCourt.away, ['a1', 'a2', 'a3', 'a4', 'a5']);
+  assert.strictEqual(m.onCourt.home.length, 9, 'Normalization must not mutate caller data');
+});
+
+v2Regression('V2 substitution: two highlighted picks, independent log, bench history and return accumulation', () => {
+  const p = livePage(liveFixture([event('h1', '3pm'), event('h1', 'oreb'), event('h1', 'pf')]));
+  p.onSelectPlayer(tap({ id: 'h1' })); p.onOpenSubstitution();
+  p.onPickSubOut(tap({ id: 'h1' })); p.onPickSubIn(tap({ id: 'h6' }));
+  assert.strictEqual(p.data.subOutId, 'h1'); assert.strictEqual(p.data.subInId, 'h6');
+  assert.ok(p.data.subCourt.find((x) => x.id === 'h1').picked);
+  assert.ok(p.data.subBench.find((x) => x.id === 'h6').picked);
+  p.onConfirmSubstitution();
+  assert.strictEqual(p.data.selectedPlayerId, 'h6'); assert.strictEqual(p.data.match.events.length, 3);
+  assert.strictEqual(p.data.match.substitutions.length, 1); assert.strictEqual(p.data.recentEvents[0].kind, 'substitution');
+  const history = stats.computeMatchStats(p.data.match).playerMap.h1;
+  assert.deepStrictEqual([history.pts, history.reb, history.pf], [3, 1, 1]);
+  p.onOpenSubstitution(); p.onPickSubOut(tap({ id: 'h6' })); p.onPickSubIn(tap({ id: 'h1' })); p.onConfirmSubstitution();
+  p.onRecordEvent(tap({ type: '2pm' }));
+  const returned = stats.computeMatchStats(p.data.match).playerMap.h1;
+  assert.deepStrictEqual([returned.pts, returned.reb, returned.pf], [5, 1, 1]);
+});
+
+v2Regression('V2 substitution: five-foul bench blocked, no bench empty state and invalid/cross-side swaps', () => {
+  const p = livePage(liveFixture(Array.from({ length: 5 }, () => event('h6', 'pf'))));
+  p.onOpenSubstitution(); p.onPickSubOut(tap({ id: 'h1' })); p.onPickSubIn(tap({ id: 'h6' }));
+  assert.strictEqual(p.data.subInId, ''); assert.ok(lastToast.includes('5 犯'));
+  p.setData({ subInId: 'h6' }); p.onConfirmSubstitution(); assert.strictEqual(p.data.match.substitutions.length, 0);
+  p.onPickSubIn(tap({ id: 'a6' })); assert.notStrictEqual(p.data.subInId, 'a6');
+  p.onPickSubOut(tap({ id: 'h8' })); assert.notStrictEqual(p.data.subOutId, 'h8');
+  const short = livePage(matchWithEvents()); short.onOpenSubstitution(); assert.deepStrictEqual(short.data.subBench, []);
+});
+
+v2Regression('V2 personal fouls: across quarters, BAN blocks every event, undo and individual delete unlock', () => {
+  const p = livePage(liveFixture(Array.from({ length: 4 }, (_, i) => event('h1', 'pf', { id: 'f' + i, quarter: i < 2 ? 'Q1' : 'Q2' }))));
+  p.onSwitchQuarter(tap({ quarter: 'Q3' })); p.onSelectPlayer(tap({ id: 'h1' }));
+  p.onRecordEvent(tap({ type: 'pf' })); assert.ok(p.data.selectedPlayer.isFouledOut);
+  const count = p.data.match.events.length;
+  stats.EVENT_TYPES.forEach(({ key }) => {
+    p.onRecordEvent(tap({ type: key })); assert.strictEqual(p.data.match.events.length, count);
+    assert.strictEqual(lastToast, '该球员已 5 犯离场，请点击换人');
+  });
+  p.onUndoLast(); assert.strictEqual(p.data.selectedPlayer.pf, 4); assert.strictEqual(p.data.selectedPlayer.isFouledOut, false);
+  p.onRecordEvent(tap({ type: 'pf' }));
+  p.onDeleteEvent(tap({ id: p.data.match.events.at(-1).id, kind: 'event', desc: '第5犯' }));
+  assert.strictEqual(p.data.selectedPlayer.pf, 4); p.onRecordEvent(tap({ type: 'ast' })); assert.strictEqual(p.data.selectedPlayer.ast, 1);
+});
+
+v2Regression('V2 team fouls: progress and BONUS at five, new quarter zero and personal totals retained', () => {
+  const p = livePage(liveFixture());
+  ['h1', 'h2', 'h3', 'h4', 'h5', 'h2'].forEach((id) => { p.onSelectPlayer(tap({ id })); p.onRecordEvent(tap({ type: 'pf' })); });
+  assert.strictEqual(p.data.homeQuarterFouls, 6); assert.strictEqual(p.data.homeBonus, true);
+  assert.deepStrictEqual(p.data.homeFoulDots, [true, true, true, true, true]);
+  p.onSwitchQuarter(tap({ quarter: 'Q2' }));
+  assert.strictEqual(p.data.homeQuarterFouls, 0); assert.strictEqual(p.data.homeBonus, false);
+  assert.strictEqual(stats.computeMatchStats(p.data.match).playerMap.h2.pf, 2);
+  p.onRecordEvent(tap({ type: 'pf' })); assert.strictEqual(p.data.homeQuarterFouls, 1);
+});
+
+v2Regression('V2 FIBA quotas: first half shared, second half shared, teams and each overtime independent', () => {
+  const p = livePage();
+  p.onTimeout(tap({ side: 'home' })); p.onSwitchQuarter(tap({ quarter: 'Q2' })); p.onTimeout(tap({ side: 'home' }));
+  assert.strictEqual(p.data.homeTimeout.remaining, 0); p.onTimeout(tap({ side: 'home' })); assert.strictEqual(p.data.match.timeouts.length, 2);
+  assert.strictEqual(p.data.awayTimeout.remaining, 2);
+  p.onSwitchQuarter(tap({ quarter: 'Q3' })); assert.strictEqual(p.data.homeTimeout.remaining, 3);
+  p.onTimeout(tap({ side: 'home' })); p.onSwitchQuarter(tap({ quarter: 'Q4' })); assert.strictEqual(p.data.homeTimeout.remaining, 2);
+  p.onSwitchQuarter(tap({ quarter: 'OT' })); p.onTimeout(tap({ side: 'home' })); assert.strictEqual(p.data.homeTimeout.remaining, 0);
+  p.onNextQuarter(); assert.strictEqual(p.data.match.currentQuarter, 'OT2'); assert.strictEqual(p.data.homeTimeout.remaining, 1);
+  p.onTimeout(tap({ side: 'home' })); p.onNextQuarter(); assert.strictEqual(p.data.match.currentQuarter, 'OT3'); assert.strictEqual(p.data.homeTimeout.remaining, 1);
+  assert.strictEqual(p.data.match.events.length, 0); assert.strictEqual(p.data.homeScore, 0);
+});
+
+v2Regression('V2 FIBA boundary: unused third forfeited at 120 seconds, exact cutoff and undo restores allowance', () => {
+  const m = liveFixture(); m.currentQuarter = 'Q4';
+  const p = livePage(m); p.data.match.clock.remainingSeconds = 121; storage.upsertMatch(p.data.match); p.loadAndCompute();
+  assert.strictEqual(p.data.homeTimeout.remaining, 3);
+  p.data.match.clock.remainingSeconds = 120; storage.upsertMatch(p.data.match); p.loadAndCompute();
+  assert.strictEqual(p.data.homeTimeout.remaining, 2);
+  p.onTimeout(tap({ side: 'home' })); p.onTimeout(tap({ side: 'home' })); p.onTimeout(tap({ side: 'home' }));
+  assert.strictEqual(lastToast, 'FIBA 规则：第 4 节最后 2 分钟最多使用 2 次暂停');
+  assert.strictEqual(p.data.match.timeouts.length, 2); assert.strictEqual(p.data.homeTimeout.remaining, 0);
+  p.onUndoLast(); assert.strictEqual(p.data.homeTimeout.remaining, 1); p.onTimeout(tap({ side: 'home' })); assert.strictEqual(p.data.homeTimeout.remaining, 0);
+  const early = { ...m, timeouts: [{ teamSide: 'home', quarter: 'Q3', clockSeconds: 50 }, { teamSide: 'home', quarter: 'Q4', clockSeconds: 121 }] };
+  assert.strictEqual(stats.getTimeoutState(early, 'home', 'Q4', 120).remaining, 1);
+});
+
+v2Regression('V2 unified undo: same timestamp event/timeout/substitution order and stats remain isolated', () => {
+  const p = livePage();
+  p.onRecordEvent(tap({ type: '3pm' })); p.onTimeout(tap({ side: 'away' }));
+  p.onOpenSubstitution(); p.onPickSubOut(tap({ id: 'h1' })); p.onPickSubIn(tap({ id: 'h6' })); p.onConfirmSubstitution();
+  assert.deepStrictEqual(p.data.recentEvents.slice(0, 3).map((r) => r.kind), ['substitution', 'timeout', 'event']);
+  p.onUndoLast(); assert.strictEqual(p.data.match.onCourt.home[0], 'h1'); assert.strictEqual(p.data.homeScore, 3);
+  assert.strictEqual(p.data.selectedPlayerId, 'h1');
+  p.onUndoLast(); assert.strictEqual(p.data.awayTimeout.remaining, 2); assert.strictEqual(p.data.homeScore, 3);
+  p.onUndoLast(); assert.strictEqual(p.data.homeScore, 0);
+  assert.strictEqual(stats.computeMatchStats(p.data.match).playerMap.h1.eff, 0);
+});
+
+v2Regression('V2 clock: idle 600, kickoff, duplicate mount, delayed ticks and manual stop persistence', ({ advance, timers }) => {
+  const p = livePage(); assert.strictEqual(p.data.match.clock.remainingSeconds, 600); assert.strictEqual(p.data.clockStatus, '待开球'); assert.strictEqual(timers.size, 0);
+  p.onStartClock(); p.onStartClock(); assert.strictEqual(timers.size, 1);
+  advance(2500); assert.strictEqual(p.data.match.clock.remainingSeconds, 598);
+  advance(500); assert.strictEqual(p.data.match.clock.remainingSeconds, 597);
+  p.onStopClock(); assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.match.clock.pauseReason, 'manual');
+  advance(10000); assert.strictEqual(p.data.match.clock.remainingSeconds, 597);
+  p.onUnload(); const restored = createTestPage('../pages/match-live/match-live'); restored.onLoad({ id: testMatch.id }); restored.onShow();
+  assert.strictEqual(restored.data.match.clock.remainingSeconds, 597); assert.strictEqual(restored.data.match.clock.running, false);
+});
+
+v2Regression('V2 clock: all fouls and team timeouts stop timer with exact reasons and keep EFF isolated', ({ timers }) => {
+  const p = livePage();
+  p.onStartClock(); p.onRecordEvent(tap({ type: 'pf' })); assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.match.clock.pauseReason, 'foul');
+  ['home', 'away'].forEach((side) => {
+    p.onStartClock(); p.onTimeout(tap({ side })); assert.strictEqual(timers.size, 0);
+    assert.strictEqual(p.data.match.clock.pauseReason, 'timeout_' + side);
+    assert.strictEqual(p.data.clockStatus, side === 'home' ? '主队暂停' : '客队暂停');
+  });
+  assert.strictEqual(p.data.match.events.length, 1); assert.strictEqual(p.data.selectedPlayer.eff, 0);
+});
+
+v2Regression('V2 clock: hide/unload clear intervals, background/relaunch reconcile elapsed without resetting', ({ advance, timers }) => {
+  const p = livePage(); p.onStartClock(); advance(3300); p.onHide(); assert.strictEqual(timers.size, 0);
+  advance(10200); p.onShow(); assert.strictEqual(timers.size, 1); assert.strictEqual(p.data.match.clock.remainingSeconds, 587);
+  p.onShow(); assert.strictEqual(timers.size, 1); p.onUnload(); assert.strictEqual(timers.size, 0);
+  advance(2000); const p2 = createTestPage('../pages/match-live/match-live'); p2.onLoad({ id: testMatch.id }); p2.onShow();
+  assert.strictEqual(p2.data.match.clock.remainingSeconds, 585); assert.strictEqual(timers.size, 1);
+  p2.onUnload(); assert.strictEqual(timers.size, 0);
+});
+
+v2Regression('V2 clock: expiration at zero, refusal to restart, next quarter and OT 300 seconds', ({ advance, timers }) => {
+  const p = livePage(); p.onStartClock(); advance(600001);
+  assert.strictEqual(p.data.match.clock.remainingSeconds, 0); assert.strictEqual(p.data.match.clock.expired, true);
+  assert.strictEqual(p.data.match.clock.running, false); assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.clockText, '00:00');
+  p.onStartClock(); assert.ok(lastToast.includes('下一节')); assert.strictEqual(timers.size, 0);
+  p.onNextQuarter(); assert.strictEqual(p.data.match.currentQuarter, 'Q2'); assert.strictEqual(p.data.match.clock.remainingSeconds, 600); assert.strictEqual(p.data.match.clock.expired, false);
+  p.onSwitchQuarter(tap({ quarter: 'OT' })); assert.strictEqual(p.data.match.clock.remainingSeconds, 300);
+  p.onStartClock(); advance(300000); assert.strictEqual(p.data.match.clock.expired, true);
+  p.onNextQuarter(); assert.strictEqual(p.data.match.currentQuarter, 'OT2'); assert.strictEqual(p.data.match.clock.remainingSeconds, 300);
+});
+
+v2Regression('V2 clock: rollback, corrupt cache, fraction drift and finish clear timer safely', ({ advance, timers, now }) => {
+  assert.strictEqual(stats.advanceClock({ quarter: 'Q1', remainingSeconds: 10, running: true, updatedAt: now() + 1000 }, now()).remainingSeconds, 10);
+  const broken = liveFixture(); broken.clock = { quarter: 'Q1', remainingSeconds: NaN, running: true };
+  const normalized = stats.normalizeLiveMatch(broken, now()); assert.strictEqual(normalized.clock.remainingSeconds, 600); assert.strictEqual(normalized.clock.running, false);
+  const p = livePage(); p.onStartClock(); for (let i = 0; i < 10; i += 1) advance(333);
+  assert.strictEqual(p.data.match.clock.remainingSeconds, 597);
+  p.onFinishMatch(); assert.strictEqual(timers.size, 0); assert.strictEqual(storage.getMatchById(testMatch.id).clock.running, false);
+  p.onUnload(); advance(10000); assert.strictEqual(timers.size, 0);
+});
+
+v2Regression('V2 RBAC: all new handlers, delayed dialogs and lifecycle callbacks protect viewer state', ({ advance, timers }) => {
+  const p = livePage(); p.onOpenSubstitution(); p.onPickSubOut(tap({ id: 'h1' })); p.onPickSubIn(tap({ id: 'h6' })); p.onOpenAddModal();
+  auth.switchToViewer(); const before = clone(p.data), beforeStore = clone(memoryStore);
+  const actions = [() => p.onStartClock(), () => p.onStopClock(), () => p.onTimeout(tap({ side: 'home' })), () => p.onNextQuarter(), () => p.onSwitchQuarter(tap({ quarter: 'Q3' })),
+    () => p.onOpenSubstitution(), () => p.onPickSubOut(tap({ id: 'h2' })), () => p.onPickSubIn(tap({ id: 'h7' })), () => p.onConfirmSubstitution(), () => p.onCloseSubstitution(),
+    () => p.onOpenAddModal(), () => p.onCloseAddModal(), () => p.onNewNumInput(input('88')), () => p.onNewNameInput(input('绕过')), () => p.onConfirmAddPlayer(), () => p.onUndoLast(), () => p.onDeleteEvent(tap({ id: 'x' }))];
+  actions.forEach((fn) => { fn(); assert.deepStrictEqual(p.data, before); assert.deepStrictEqual(memoryStore, beforeStore); });
+  assert.strictEqual(timers.size, 0);
+  auth.switchToAdmin(auth.getPasscode()); p.onStartClock(); auth.switchToViewer(); advance(1000);
+  assert.strictEqual(timers.size, 0); const afterRoleChange = clone(memoryStore); p.onHide(); p.onUnload(); assert.deepStrictEqual(memoryStore, afterRoleChange);
+  const sch = createTestPage('../pages/schedule/schedule'); auth.switchToAdmin(auth.getPasscode()); sch.onOpenCreateModal(); auth.switchToViewer();
+  const ui = clone(sch.data); sch.onStaffInput(input('越权', { kind: 'referees' })); sch.onAddStaff(tap({ kind: 'referees' })); sch.onRemoveStaff(tap({ kind: 'referees', index: 0 }));
+  assert.deepStrictEqual(sch.data, ui);
+});
+
+v2Regression('V2 static layout: 5-column jerseys, dual highlights, all 13 keys, timer warning and semantic colors', () => {
+  const wxml = readSource('pages/match-live/match-live.wxml'), css = readSource('pages/match-live/match-live.wxss');
+  assert.ok(/\.player-grid\s*\{[^}]*grid-template-columns:\s*repeat\(5,\s*1fr\)/.test(css));
+  assert.ok(!wxml.slice(wxml.indexOf('class="player-grid"'), wxml.indexOf('<!-- 记录面板')).includes('{{item.name}}'));
+  assert.ok(wxml.includes('subOutId === item.id') && wxml.includes('subInId === item.id'));
+  assert.ok(wxml.includes('暂无替补') && wxml.includes('BAN'));
+  assert.ok(wxml.includes('match.clock.expired') && wxml.includes('onNextQuarter'));
+  assert.ok(css.includes('@keyframes') && css.includes('prefers-reduced-motion'));
+  assert.strictEqual((wxml.match(/data-type="/g) || []).length, 13);
+  assert.ok(!wxml.includes('bindtap="onOpenAddModal">+ 临时加人'));
+  const schedule = readSource('pages/schedule/schedule.wxml');
+  assert.ok(schedule.includes('item.referees.length}}/3') && schedule.includes('item.scorers.length}}/2') && schedule.includes('待指派'));
+  assert.ok(readSource('pages/match-detail/match-detail.wxml').includes('match.referees.length || match.scorers.length'));
+  projectFiles().filter((p) => /pages\/.*\.wxss$/.test(p)).forEach((p) => {
+    const declarations = fs.readFileSync(p, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/var\(--[\w-]+\)/g, '');
+    assert.ok(!/#([\da-f]{3,8})\b|rgba?\(|hsla?\(|:\s*(?:red|white|black|transparent)\b/i.test(declarations), p);
+  });
+});
+
+v2Regression('V2 expired boundary: event before the next interval callback persists zero and stops timer', ({ timers, now }) => {
+  const p = livePage(); p.onStartClock();
+  p.data.match.clock.updatedAt = now() - 600000;
+  p.onRecordEvent(tap({ type: '2pm' }));
+  assert.strictEqual(p.data.match.events.length, 0); assert.strictEqual(lastToast, '本节时间到，请切换至下一节');
+  assert.strictEqual(p.data.match.clock.expired, true); assert.strictEqual(timers.size, 0);
+});
+
+v2Regression('V2 stale dialogs: role change and unload prevent event deletion and match finish', ({ timers }) => {
+  const p = livePage(); p.onRecordEvent(tap({ type: '2pm' })); p.onStartClock();
+  let confirm; wx.showModal = ({ success }) => { confirm = success; };
+  p.onDeleteEvent(tap({ id: p.data.match.events[0].id }));
+  auth.switchToViewer(); const before = clone(memoryStore); confirm({ confirm: true }); assert.deepStrictEqual(memoryStore, before);
+  auth.switchToAdmin(auth.getPasscode()); p.onFinishMatch(); p.onUnload();
+  const afterUnload = clone(memoryStore); confirm({ confirm: true }); assert.deepStrictEqual(memoryStore, afterUnload); assert.strictEqual(timers.size, 0);
+});
+
+v2Regression('V2 substitution deletion: dependent rows are refused atomically, newest undo restores lineup', () => {
+  const p = livePage();
+  const swap = (out, incoming) => { p.onOpenSubstitution(); p.onPickSubOut(tap({ id: out })); p.onPickSubIn(tap({ id: incoming })); p.onConfirmSubstitution(); };
+  swap('h1', 'h6'); swap('h6', 'h7');
+  const first = p.data.match.substitutions[0], before = clone(p.data.match);
+  p.onDeleteEvent(tap({ id: first.id, kind: 'substitution' }));
+  assert.ok(lastToast.includes('后续换人依赖')); assert.deepStrictEqual(p.data.match, before);
+  p.onUndoLast(); assert.strictEqual(p.data.match.onCourt.home[0], 'h6');
+  p.onDeleteEvent(tap({ id: first.id, kind: 'substitution' })); assert.strictEqual(p.data.match.onCourt.home[0], 'h1');
+  assert.strictEqual(p.data.match.substitutions.length, 0);
+});
+
+v2Regression('V2 staff: forged over-limit save keeps editor and disk intact; independent category limits', () => {
+  const p = createTestPage('../pages/schedule/schedule'); p.onShow(); p.onOpenCreateModal();
+  p.setData({ 'form.referees': ['1', '2', '3', '4'] }); const before = clone(storage.getSchedules());
+  p.onSaveSchedule(); assert.ok(lastToast.includes('最多添加 3 名裁判')); assert.strictEqual(p.data.showFormModal, true); assert.deepStrictEqual(storage.getSchedules(), before);
+  p.setData({ 'form.referees': [' A ', 'A', '', 'B'], 'form.scorers': [' C ', 'C'] }); p.onSaveSchedule();
+  assert.deepStrictEqual(storage.getSchedules()[0].referees, ['A', 'B']); assert.deepStrictEqual(storage.getSchedules()[0].scorers, ['C']);
+  const setup = createTestPage('../pages/match-setup/match-setup'); setup.onLoad({ scheduleId: storage.getSchedules()[0].id });
+  setup.setData({ scorers: ['1', '2', '3'] }); const games = clone(storage.getMatches()); setup.onStartMatch(); assert.deepStrictEqual(storage.getMatches(), games);
+});
+
+v2Regression('V2 old cache: no officials, lineup, timeout or clock fields still reaches setup/detail/live safely', () => {
+  wx.setStorageSync('bball_schedules_v1', [{ id: 'legacy', homeTeamId: 'team_thunder', awayTeamId: 'team_storm' }]);
+  const setup = createTestPage('../pages/match-setup/match-setup'); setup.onLoad({ scheduleId: 'legacy' }); setup.onStartMatch();
+  const created = storage.getMatchById(storage.getScheduleById('legacy').matchId);
+  assert.deepStrictEqual(created.referees, []); assert.deepStrictEqual(created.scorers, []);
+  const p = livePage(liveFixture([event('h2', '3pm')])); assert.strictEqual(p.data.homeScore, 3); assert.strictEqual(p.data.clockText, '10:00'); assert.strictEqual(p.data.match.clock.running, false);
+  const detail = createTestPage('../pages/match-detail/match-detail'); detail.data.matchId = p.data.matchId; detail.loadDetail();
+  assert.deepStrictEqual(detail.data.match.referees, []); assert.deepStrictEqual(detail.data.match.scorers, []);
+});
+
+v2Regression('V2 timer isolation: each match resumes its own clock and timeout quota after navigation', ({ advance, timers }) => {
+  const p = livePage(); p.onStartClock(); advance(5000); p.onTimeout(tap({ side: 'home' })); p.onHide();
+  const firstId = p.data.matchId, other = liveFixture(); other.id = 'independent'; storage.upsertMatch(other);
+  const p2 = createTestPage('../pages/match-live/match-live'); p2.onLoad({ id: other.id }); p2.onShow();
+  assert.strictEqual(p2.data.clockText, '10:00'); assert.strictEqual(p2.data.homeTimeout.remaining, 2);
+  p2.onStartClock(); advance(10000); p2.onHide();
+  p.onShow(); assert.strictEqual(p.data.matchId, firstId); assert.strictEqual(p.data.clockText, '09:55'); assert.strictEqual(p.data.homeTimeout.remaining, 1); assert.strictEqual(timers.size, 0);
+  p2.onShow(); assert.strictEqual(p2.data.clockText, '09:50'); assert.strictEqual(timers.size, 1); p2.onUnload();
+});
+
+v2Regression('V2 halftime and late-timeout corrections recalculate stage allowance, no player/EFF effects', () => {
+  const m = liveFixture(); m.currentQuarter = 'Q4';
+  const p = livePage(m); p.onTimeout(tap({ side: 'away' }));
+  p.data.match.clock.remainingSeconds = 120; storage.upsertMatch(p.data.match); p.loadAndCompute();
+  p.onTimeout(tap({ side: 'away' })); const t = p.data.match.timeouts.at(-1);
+  assert.strictEqual(p.data.awayTimeout.remaining, 1);
+  p.onDeleteEvent(tap({ id: t.id, kind: 'timeout' })); assert.strictEqual(p.data.awayTimeout.remaining, 2);
+  p.onSwitchQuarter(tap({ quarter: 'Q2' })); assert.strictEqual(p.data.awayTimeout.remaining, 2);
+  p.onSwitchQuarter(tap({ quarter: 'Q3' })); assert.strictEqual(p.data.awayTimeout.remaining, 2);
+  assert.strictEqual(stats.computeMatchStats(p.data.match).totalEvents, 0); assert.strictEqual(stats.computeMatchStats(p.data.match).homeTeamStats.eff, 0);
+});
+
+v2Regression('V2 BAN in either theme: full roster add stays bench; correcting an old foul re-enables bench entry', () => {
+  ['theme-v1', 'theme-v2'].forEach((theme) => {
+    wx.setStorageSync('bball_theme_v1', theme);
+    const p = livePage(liveFixture(Array.from({ length: 5 }, (_, i) => event('a7', 'pf', { id: 'a-foul-' + i }))));
+    p.onSwitchSide(tap({ side: 'away' })); p.onOpenSubstitution();
+    assert.ok(p.data.subBench.find((x) => x.id === 'a7').isFouledOut);
+    p.onOpenAddModal(); p.onNewNumInput(input('99')); p.onNewNameInput(input('新替补')); p.onConfirmAddPlayer();
+    assert.strictEqual(p.data.match.onCourt.away.length, 5); assert.ok(p.data.subBench.some((x) => x.number === '99'));
+    p.onDeleteEvent(tap({ id: 'a-foul-0', kind: 'event' })); p.onPickSubOut(tap({ id: 'a1' })); p.onPickSubIn(tap({ id: 'a7' }));
+    assert.strictEqual(p.data.subInId, 'a7'); p.onConfirmSubstitution(); p.onSelectPlayer(tap({ id: 'a7' })); p.onRecordEvent(tap({ type: 'ftm' }));
+    assert.strictEqual(p.data.awayScore, 1); assert.strictEqual(p.data.theme, theme);
+  });
+});
+
+v2Regression('V2 match staff storage: trim/deduplicate on reads and writes, reject overflow atomically', () => {
+  const m = { ...liveFixture(), referees: [' A ', '', 'A'], scorers: [' B ', 'B'] };
+  const saved = storage.upsertMatch(m);
+  assert.deepStrictEqual(saved.referees, ['A']); assert.deepStrictEqual(storage.getMatchById(m.id).scorers, ['B']);
+  const before = clone(storage.getMatches());
+  assert.throws(() => storage.upsertMatch({ ...m, referees: ['1', '2', '3', '4'] }), /最多添加 3 名裁判/);
+  assert.deepStrictEqual(storage.getMatches(), before);
+  wx.setStorageSync('bball_matches_v1', [{ ...m, referees: [' C ', 'C'] }]);
+  assert.deepStrictEqual(storage.getMatches()[0].referees, ['C']);
+});
+
+console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${regressionGroups - originalRegressionGroups} V2 groups = ${7 + regressionGroups} total groups) ---`);

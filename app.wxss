@@ -85,6 +85,9 @@ page, .theme-v1 {
   --reb-border: rgba(143,182,255,.4);
   --pos-border: rgba(95,227,174,.35);
   --neg-border: rgba(255,155,155,.35);
+  --pf-fg: #FF6B60;
+  --pf-solid: #B62920;
+  --pf-glow: 0 0 24rpx rgba(229,52,43,.65);
   --away-fill: #8FB6FF;
   --on-away: #08111F;
   --toggle-bg: rgba(255,255,255,.08);
@@ -178,6 +181,9 @@ page, .theme-v1 {
   --reb-border: #C8D9F7;
   --pos-border: #B6DEC5;
   --neg-border: #E7B4B1;
+  --pf-fg: #B62920;
+  --pf-solid: #B62920;
+  --pf-glow: 0 0 24rpx rgba(182,41,32,.35);
   --away-fill: #245FC9;
   --on-away: #FFFFFF;
   --toggle-bg: #FFFFFF;

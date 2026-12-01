@@ -33,7 +33,8 @@ Page({
   },
 
   loadDetail() {
-    const match = storage.getMatchById(this.data.matchId);
+    const raw = storage.getMatchById(this.data.matchId);
+    const match = raw ? storage.normalizeOfficials(raw) : null;
     if (!match) {
       wx.showToast({ title: '比赛不存在', icon: 'none' });
       setTimeout(() => wx.navigateBack(), 1000);

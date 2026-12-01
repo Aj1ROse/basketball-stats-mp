@@ -45,6 +45,11 @@
   </view>
 
   <view class="container">
+    <view class="card officials-card" wx:if="{{match.referees.length || match.scorers.length}}">
+      <view class="card-title">本场执裁</view>
+      <view class="officials-row" wx:if="{{match.referees.length}}"><text>裁判</text><text wx:for="{{match.referees}}" wx:key="*this">{{item}}</text></view>
+      <view class="officials-row" wx:if="{{match.scorers.length}}"><text>记录员</text><text wx:for="{{match.scorers}}" wx:key="*this">{{item}}</text></view>
+    </view>
     <!-- 本场 MVP 卡片 -->
     <view class="mvp-card" wx:if="{{displayMvp && computed.totalEvents > 0}}">
       <view class="flex-between mvp-top">

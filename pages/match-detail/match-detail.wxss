@@ -435,3 +435,4 @@
 }
 
 .bt-row:nth-child(2n + 3) { background: var(--bg-inset); }
+.officials-row { display: flex; flex-wrap: wrap; gap: 16rpx; color: var(--text-secondary); font-size: 23rpx; margin-top: 12rpx; }
