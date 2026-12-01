@@ -1,7 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="container roster-page">
   <!-- 当前身份与权限管理卡 -->
   <view class="card role-card {{isAdmin ? 'role-admin' : 'role-viewer'}}">
-    <view class="flex-between rc-top">
+    <view class="flex-between rc-top theme-safe-row">
       <view>
         <view class="rc-title">{{isAdmin ? '👑 当前身份：管理员' : '👤 当前身份：普通用户'}}</view>
         <view class="rc-desc">
@@ -22,7 +24,7 @@
     <view class="sec-title">新建常驻球队</view>
     <view class="sec-desc">保存固定球友阵容，新建比赛时一键导入，跨场次自动累计同一球员的排行榜数据。</view>
     <view class="create-row">
-      <input
+      <input placeholder-class="input-placeholder"
         class="team-input"
         placeholder="输入球队名称，如：周末飞鹰队"
         value="{{newTeamName}}"
@@ -96,7 +98,7 @@
 
         <!-- 添加球员表单（仅管理员可见） -->
         <view class="add-player-row" wx:if="{{isAdmin}}">
-          <input
+          <input placeholder-class="input-placeholder"
             class="ap-num"
             type="number"
             maxlength="3"
@@ -106,7 +108,7 @@
             data-field="number"
             bindinput="onDraftInput"
           />
-          <input
+          <input placeholder-class="input-placeholder"
             class="ap-name"
             placeholder="球员姓名"
             value="{{drafts[item.id].name}}"
@@ -159,7 +161,7 @@
       <view class="team-edit-warning" wx:if="{{editLogoWarning}}">{{editLogoWarning}}</view>
       <view class="team-edit-warning" wx:if="{{editLogoFailed}}">图片加载失败，已显示默认队徽。可重新选图或清除图片。</view>
       <view class="team-edit-label">球队名称</view>
-      <input class="team-edit-input" value="{{teamEditForm.name}}" maxlength="{{teamNameMaxLength}}" bindinput="onTeamEditInput" placeholder="输入球队名称" />
+      <input placeholder-class="input-placeholder" class="team-edit-input" value="{{teamEditForm.name}}" maxlength="{{teamNameMaxLength}}" bindinput="onTeamEditInput" placeholder="输入球队名称" />
       <view class="team-edit-hint">最多 {{teamNameMaxLength}} 个字符，不能与其他球队重名</view>
       <view class="team-modal-actions">
         <button class="team-cancel" bindtap="onCloseTeamEdit">取消</button>
@@ -167,4 +169,7 @@
       </view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

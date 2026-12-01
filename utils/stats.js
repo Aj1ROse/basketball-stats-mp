@@ -454,7 +454,7 @@ function computeLeaderboard(matches, options = {}) {
 }
 
 function formatTextReport(match, computed) {
-  const lines = [];
+  const lines = ['🏀 CUIT 篮球数据记录 · 本场战报'];
   lines.push(`🏀 【${match.homeTeam.name} ${computed.homeScore} : ${computed.awayScore} ${match.awayTeam.name}】`);
   lines.push(`📅 日期：${match.date}${match.title ? ` · ${match.title}` : ''}`);
 

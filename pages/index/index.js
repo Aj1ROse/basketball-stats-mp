@@ -1,9 +1,19 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 const auth = require('../../utils/auth');
 
 Page({
+  onLoad() {
+    theme.syncPageTheme(this, { tabBar: true });
+  },
+
+  onToggleTheme() {
+    theme.togglePageTheme(this, { tabBar: true });
+  },
+
   data: {
+    theme: 'theme-v1',
     isAdmin: false,
     roleLabel: '普通用户',
     filter: 'all', // all | live | finished
@@ -18,6 +28,7 @@ Page({
   },
 
   onShow() {
+    theme.syncPageTheme(this, { tabBar: true });
     this.syncRoleAndLoad();
   },
 
@@ -141,7 +152,7 @@ Page({
     wx.showModal({
       title: '删除比赛',
       content: `确定要删除「${title}」吗？删除后将同步从球员榜中移除该场数据。`,
-      confirmColor: '#DC2626',
+      confirmColor: theme.dialogColor(true),
       success: (res) => {
         if (res.confirm) {
           storage.deleteMatch(id);

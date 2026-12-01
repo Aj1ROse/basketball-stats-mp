@@ -1,7 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="schedule-page">
   <!-- 顶部深色焦点赛程头图 -->
   <view class="sch-hero">
-    <view class="flex-between">
+    <view class="flex-between theme-safe-row header-top">
       <view>
         <view class="sch-title">赛程安排</view>
         <view class="sch-sub">一目了然查看多久开打、对阵球队与场地</view>
@@ -122,7 +124,7 @@
       <scroll-view scroll-y="true" class="modal-scroll">
         <view class="f-group">
           <text class="f-label">赛事名称</text>
-          <input
+          <input placeholder-class="input-placeholder"
             class="f-input"
             placeholder="选填，如：周末约战第3轮"
             value="{{form.title}}"
@@ -151,7 +153,7 @@
             <text class="f-label">主队名称</text>
             <text class="pick-link" data-side="home" bindtap="onPickRosterTeam">从球队库选择</text>
           </view>
-          <input
+          <input placeholder-class="input-placeholder"
             class="f-input"
             placeholder="输入或选择主队"
             value="{{form.homeTeamName}}"
@@ -165,7 +167,7 @@
             <text class="f-label">客队名称</text>
             <text class="pick-link" data-side="away" bindtap="onPickRosterTeam">从球队库选择</text>
           </view>
-          <input
+          <input placeholder-class="input-placeholder"
             class="f-input"
             placeholder="输入或选择客队"
             value="{{form.awayTeamName}}"
@@ -176,7 +178,7 @@
 
         <view class="f-group">
           <text class="f-label">比赛场馆 / 地点</text>
-          <input
+          <input placeholder-class="input-placeholder"
             class="f-input"
             placeholder="如：奥体中心室内篮球馆 2号场"
             value="{{form.venue}}"
@@ -187,7 +189,7 @@
 
         <view class="f-group">
           <text class="f-label">赛前备注</text>
-          <input
+          <input placeholder-class="input-placeholder"
             class="f-input"
             placeholder="选填，如：主队穿深色球衣、提前热身"
             value="{{form.note}}"
@@ -203,4 +205,7 @@
       </view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

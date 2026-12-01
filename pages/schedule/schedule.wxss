@@ -1,9 +1,9 @@
 .sch-hero {
-  background: linear-gradient(155deg, #0F172A 0%, #1E293B 100%);
-  color: #FFFFFF;
+  background: var(--hero-bg);
+  color: var(--text-primary);
   padding: 26rpx 26rpx 30rpx;
-  border-bottom-left-radius: 32rpx;
-  border-bottom-right-radius: 32rpx;
+  border-bottom-left-radius: var(--radius-card);
+  border-bottom-right-radius: var(--radius-card);
 }
 
 .sch-title {
@@ -13,65 +13,68 @@
 
 .sch-sub {
   font-size: 23rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-top: 6rpx;
 }
 
 .add-top-btn {
-  background: linear-gradient(135deg, #F97316, #EA580C);
-  color: #FFFFFF;
+  background: var(--brand-soft-bg);
+  color: var(--brand-fg);
   font-size: 24rpx;
   font-weight: 700;
   padding: 12rpx 22rpx;
-  border-radius: 999rpx;
-  box-shadow: 0 4rpx 12rpx rgba(234, 88, 12, 0.35);
+  border-radius: var(--radius-pill);
+  box-shadow: none;
 }
 
 .role-pill {
   font-size: 22rpx;
   font-weight: 700;
-  color: #E2E8F0;
-  background: rgba(148, 163, 184, 0.18);
-  border: 1rpx solid rgba(203, 213, 225, 0.35);
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-strong);
   padding: 8rpx 18rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .readonly-hint {
   font-size: 23rpx;
-  color: #15803D;
+  color: var(--pos-fg);
   font-weight: 600;
 }
 
 .next-card {
   margin-top: 24rpx;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1rpx solid rgba(251, 146, 60, 0.35);
-  border-radius: 18rpx;
+  background: var(--bg-card-grad);
+  border: 1rpx solid var(--brand-soft-border);
+  border-radius: var(--radius-sm);
   padding: 20rpx 22rpx;
 }
 
 .next-top {
   margin-bottom: 14rpx;
+  flex-wrap: wrap;
+  gap: 12rpx;
 }
 
 .next-tag {
   font-size: 20rpx;
   font-weight: 700;
-  color: #FDE047;
-  background: rgba(250, 204, 21, 0.16);
+  color: var(--mvp-fg);
+  background: var(--mvp-bg);
   padding: 4rpx 12rpx;
-  border-radius: 8rpx;
+  border-radius: var(--radius-sm);
 }
 
 .next-cd {
   font-size: 23rpx;
   font-weight: 700;
-  color: #FB923C;
+  color: var(--brand-fg);
 }
 
 .next-cd-pending {
-  color: #CBD5E1;
+  color: var(--pending-fg);
+  background: var(--pending-bg);
 }
 
 .next-teams {
@@ -85,21 +88,23 @@
 .nt-name {
   font-size: 32rpx;
   font-weight: 800;
-  color: #FFFFFF;
+  color: var(--text-primary);
+  word-break: break-all;
+  min-width: 0;
 }
 
 .nt-vs {
   font-size: 24rpx;
   font-weight: 800;
-  color: #FB923C;
-  background: rgba(249, 115, 22, 0.18);
+  color: var(--brand-fg);
+  background: var(--brand-soft-bg);
   padding: 4rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .nm-text {
   font-size: 22rpx;
-  color: #CBD5E1;
+  color: var(--text-secondary);
 }
 
 .filter-bar {
@@ -110,16 +115,16 @@
 
 .filter-tab {
   padding: 12rpx 24rpx;
-  border-radius: 999rpx;
-  background: #FFFFFF;
-  color: #64748B;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
   font-size: 25rpx;
   font-weight: 500;
 }
 
 .filter-tab.active {
-  background: #0F172A;
-  color: #FFFFFF;
+  background: var(--text-primary);
+  color: var(--text-inverse);
   font-weight: 600;
 }
 
@@ -129,59 +134,61 @@
 
 .sch-card-head {
   margin-bottom: 12rpx;
+  flex-wrap: wrap;
+  gap: 10rpx;
 }
 
 .cd-pill {
   font-size: 22rpx;
   font-weight: 700;
   padding: 6rpx 16rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .pill-urgent {
-  background: #FEE2E2;
-  color: #DC2626;
+  background: var(--neg-bg);
+  color: var(--neg-fg);
 }
 
 .pill-soon {
-  background: #FFEDD5;
-  color: #C2410C;
+  background: var(--live-bg);
+  color: var(--live-fg);
 }
 
 .pill-upcoming {
-  background: #EFF6FF;
-  color: #1D4ED8;
+  background: var(--pending-bg);
+  color: var(--pending-fg);
 }
 
 .pill-pending {
-  background: #F1F5F9;
-  color: #475569;
+  background: var(--pending-bg);
+  color: var(--pending-fg);
 }
 
 .pill-ready {
-  background: #DCFCE7;
-  color: #15803D;
+  background: var(--finished-bg);
+  color: var(--finished-fg);
 }
 
 .pill-expired {
-  background: #F1F5F9;
-  color: #64748B;
+  background: var(--pending-bg);
+  color: var(--pending-fg);
 }
 
 .pill-started {
-  background: #DCFCE7;
-  color: #15803D;
+  background: var(--started-bg);
+  color: var(--started-fg);
 }
 
 .sch-datetime {
   font-size: 24rpx;
   font-weight: 700;
-  color: #334155;
+  color: var(--text-primary);
 }
 
 .sch-match-title {
   font-size: 25rpx;
-  color: #64748B;
+  color: var(--text-tertiary);
   font-weight: 500;
   margin-bottom: 14rpx;
 }
@@ -190,8 +197,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #F8FAFC;
-  border-radius: 14rpx;
+  background: var(--bg-inset);
+  border-radius: var(--radius-sm);
   padding: 18rpx 20rpx;
   margin-bottom: 14rpx;
 }
@@ -200,6 +207,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .mu-right {
@@ -208,26 +216,27 @@
 
 .mu-role {
   font-size: 20rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-bottom: 4rpx;
 }
 
 .mu-name {
   font-size: 30rpx;
   font-weight: 800;
-  color: #0F172A;
+  color: var(--text-primary);
+  word-break: break-all;
 }
 
 .mu-vs {
   font-size: 24rpx;
   font-weight: 800;
-  color: #EA580C;
+  color: var(--brand-fg);
   padding: 0 20rpx;
 }
 
 .sch-info-lines {
   font-size: 23rpx;
-  color: #475569;
+  color: var(--text-secondary);
   margin-bottom: 16rpx;
 }
 
@@ -236,12 +245,14 @@
 }
 
 .note-line {
-  color: #64748B;
+  color: var(--text-tertiary);
 }
 
 .sch-actions {
   padding-top: 14rpx;
-  border-top: 1rpx solid #F1F5F9;
+  border-top: 1rpx solid var(--border);
+  flex-wrap: wrap;
+  gap: 16rpx;
 }
 
 .act-left {
@@ -250,31 +261,32 @@
 
 .text-act {
   font-size: 24rpx;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 600;
   padding: 6rpx 4rpx;
 }
 
 .text-act.del {
-  color: #94A3B8;
+  color: var(--text-tertiary);
 }
 
 .start-btn {
-  background: linear-gradient(135deg, #F97316, #EA580C);
-  color: #FFFFFF;
+  background: var(--brand-fill);
+  color: var(--on-brand);
   font-size: 24rpx;
   font-weight: 700;
   padding: 12rpx 24rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-glow);
 }
 
 .linked-btn {
-  background: #F1F5F9;
-  color: #0F172A;
+  background: var(--brand-soft-bg);
+  color: var(--brand-fg);
   font-size: 24rpx;
   font-weight: 600;
   padding: 10rpx 22rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .modal-mask {
@@ -283,7 +295,7 @@
   right: 0;
   top: 0;
   bottom: 0;
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--mask);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -292,18 +304,20 @@
 
 .modal-box {
   width: 650rpx;
-  max-height: 84vh;
-  background: #FFFFFF;
-  border-radius: 24rpx;
+  max-height: 86vh;
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
   padding: 28rpx;
   display: flex;
   flex-direction: column;
+  color: var(--text-primary);
+  overflow-y: auto;
 }
 
 .modal-title {
   font-size: 32rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--text-primary);
   margin-bottom: 18rpx;
 }
 
@@ -319,7 +333,7 @@
 .f-label {
   display: block;
   font-size: 24rpx;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 600;
   margin-bottom: 8rpx;
 }
@@ -327,11 +341,13 @@
 .f-input {
   width: 100%;
   height: 74rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 18rpx;
   font-size: 26rpx;
+
+  color: var(--text-primary);
 }
 
 .f-row-2 {
@@ -347,18 +363,19 @@
 .f-picker {
   height: 74rpx;
   line-height: 74rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 18rpx;
   font-size: 26rpx;
   font-weight: 600;
-  color: #0F172A;
+
+  color: var(--text-primary);
 }
 
 .pick-link {
   font-size: 22rpx;
-  color: #EA580C;
+  color: var(--brand-fg);
   font-weight: 600;
   margin-bottom: 8rpx;
 }
@@ -371,3 +388,5 @@
 .m-btn {
   flex: 1;
 }
+
+.header-top { flex-direction: column; align-items: flex-start; gap: 16rpx; }

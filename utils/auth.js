@@ -1,3 +1,5 @@
+const theme = require('./theme');
+
 const KEYS = {
   ROLE: 'bball_role_v1',
   ADMIN_PASSCODE: 'bball_admin_passcode_v1'
@@ -76,7 +78,7 @@ function promptRoleSwitch(onChanged) {
       title: '切换为普通用户',
       content: '切换后将进入只读查看模式，隐藏所有新建、编辑、删除和记分功能。确定切换吗？',
       confirmText: '切换普通用户',
-      confirmColor: '#0F172A',
+      confirmColor: theme.dialogColor(),
       success: (res) => {
         if (res.confirm) {
           switchToViewer();
@@ -93,7 +95,7 @@ function promptRoleSwitch(onChanged) {
     editable: true,
     placeholderText: `请输入管理员口令（默认 ${DEFAULT_PASSCODE}）`,
     confirmText: '验证切换',
-    confirmColor: '#EA580C',
+    confirmColor: theme.dialogColor(),
     success: (res) => {
       if (!res.confirm) return;
       const result = switchToAdmin(res.content);

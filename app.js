@@ -5,6 +5,6 @@ App({
     storage.ensureInitialized();
   },
   globalData: {
-    appName: '篮坛数据官'
+    appName: 'CUIT 篮球数据记录'
   }
 });

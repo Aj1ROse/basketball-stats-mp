@@ -359,17 +359,17 @@ regression('Negative events: malformed types/IDs are ignored; player/team/quarte
 regression('Text report: score/date/title/quarters/MVP/team blocks/player fields are complete', () => {
   const report = stats.formatTextReport(testMatch, res);
   const lines = report.split('\n');
-  assert.strictEqual(lines[0], '🏀 【红队 14 : 12 蓝队】');
-  assert.strictEqual(lines[1], '📅 日期：2026-11-30 · 单元测试赛');
-  assert.strictEqual(lines[2], '⏱ 节次：Q1 4-3 | Q2 6-3 | Q3 1-3 | Q4 0-3 | OT 3-0');
-  assert.strictEqual(lines[3], '🏆 本场MVP：红队 #23 张三（11分 5板 4助，投篮4/6，EFF 17）');
+  assert.strictEqual(lines[1], '🏀 【红队 14 : 12 蓝队】');
+  assert.strictEqual(lines[2], '📅 日期：2026-11-30 · 单元测试赛');
+  assert.strictEqual(lines[3], '⏱ 节次：Q1 4-3 | Q2 6-3 | Q3 1-3 | Q4 0-3 | OT 3-0');
+  assert.strictEqual(lines[4], '🏆 本场MVP：红队 #23 张三（11分 5板 4助，投篮4/6，EFF 17）');
   assert.ok(report.includes('\n\n【红队】14分 | 投篮'));
   assert.ok(report.includes('\n\n【蓝队】12分 | 投篮'));
   assert.ok(report.includes('#23 张三：11分 5板(2前/3后) 4助 1断 1帽 | 4/6 | EFF 17'));
   assert.ok(report.includes('#10 王五：12分 8板'));
   assert.ok(!/undefined|null|NaN/.test(report));
   const noTitle = { ...testMatch, title: '' };
-  assert.strictEqual(stats.formatTextReport(noTitle, res).split('\n')[1], '📅 日期：2026-11-30');
+  assert.strictEqual(stats.formatTextReport(noTitle, res).split('\n')[2], '📅 日期：2026-11-30');
 });
 
 regression('L1: empty/illegal/calendar-overflow dates and invalid times are pending', () => {
@@ -1181,4 +1181,599 @@ teamRegression('Team rename integration: current selectors/profile use new name;
   assert.deepStrictEqual(storage.getMatches().filter((m) => m.id !== newMatch.id), history);
 });
 
-console.log(`--- ALL TESTS PASSED (7 existing groups + ${regressionGroups} regression groups) ---`);
+const businessRegressionGroups = regressionGroups;
+let themeGroups = 0;
+function themeRegression(name, run) {
+  regression(name, () => {
+    const savedStore = clone(memoryStore);
+    const savedClient = global.wx;
+    const savedApis = { ...savedClient };
+    const previousTimeout = global.setTimeout;
+    const previousInterval = global.setInterval;
+    try {
+      storage.resetToSeedData();
+      delete memoryStore.bball_theme_v1;
+      auth.switchToAdmin(auth.getPasscode());
+      run();
+    } finally {
+      global.wx = savedClient;
+      Object.keys(savedClient).forEach((key) => { delete savedClient[key]; });
+      Object.assign(savedClient, savedApis);
+      Object.keys(memoryStore).forEach((key) => { delete memoryStore[key]; });
+      Object.assign(memoryStore, savedStore);
+      global.setTimeout = previousTimeout;
+      global.setInterval = previousInterval;
+    }
+    themeGroups += 1;
+  });
+}
+
+function freshTheme() {
+  delete require.cache[require.resolve('../utils/theme')];
+  return require('../utils/theme');
+}
+
+const nativeNames = ['setNavigationBarColor', 'setBackgroundColor', 'setBackgroundTextStyle', 'setTabBarStyle', 'setTabBarItem'];
+function captureChrome() {
+  const calls = [];
+  nativeNames.forEach((name) => { wx[name] = (options) => calls.push({ name, ...options }); });
+  return calls;
+}
+const nativeCallCount = (name) => name === 'setTabBarItem' ? 4 : 1;
+const readSource = (file) => fs.readFileSync(path.join(rootDir, file), 'utf8');
+
+themeRegression('T01 theme default: empty cache is V1 without writing a preference', () => {
+  const theme = freshTheme();
+  let writes = 0;
+  const original = wx.setStorageSync;
+  wx.setStorageSync = (...args) => { writes += 1; original(...args); };
+  assert.strictEqual(theme.KEY, 'bball_theme_v1');
+  assert.strictEqual(theme.get(), 'theme-v1');
+  assert.strictEqual(writes, 0);
+  assert.strictEqual(memoryStore[theme.KEY], undefined);
+  appJson.pages.forEach((route) => assert.strictEqual(createTestPage('../' + route).data.theme, theme.V1));
+});
+
+themeRegression('T02 theme round trip: class values, aliases, persistence and module restart', () => {
+  const theme = freshTheme();
+  assert.strictEqual(theme.toggle(), theme.V2);
+  assert.strictEqual(memoryStore[theme.KEY], theme.V2);
+  assert.strictEqual(freshTheme().get(), theme.V2, 'A new process module reads the saved theme');
+  assert.strictEqual(theme.toggle(), theme.V1);
+  assert.strictEqual(theme.set('v2'), theme.V2);
+  assert.strictEqual(theme.get(), theme.V2);
+  assert.strictEqual(theme.set('v1'), theme.V1);
+  assert.strictEqual(theme.get(), theme.V1);
+});
+
+themeRegression('T03 invalid cache/set and cleared cache normalize without stale preference leakage', () => {
+  const theme = freshTheme();
+  ['garbage', 'v2', false, 42, {}, [], null, undefined, ''].forEach((bad) => {
+    theme.set(theme.V2);
+    memoryStore[theme.KEY] = bad;
+    assert.strictEqual(theme.get(), theme.V1);
+  });
+  ['garbage', false, 42, {}, [], null, undefined, ''].forEach((bad) => {
+    assert.strictEqual(theme.set(bad), theme.V1);
+    assert.strictEqual(memoryStore[theme.KEY], theme.V1);
+  });
+  theme.set(theme.V2);
+  delete memoryStore[theme.KEY];
+  assert.strictEqual(theme.get(), theme.V1, 'A readable empty cache overrides old memory');
+});
+
+themeRegression('T04 Node without wx: get/set/toggle/shell are safe and client fallback is isolated', () => {
+  const originalWx = global.wx;
+  delete global.wx;
+  const theme = freshTheme();
+  assert.strictEqual(theme.get(), theme.V1);
+  assert.strictEqual(theme.toggle(), theme.V2);
+  assert.strictEqual(theme.toggle(), theme.V1);
+  assert.doesNotThrow(() => theme.applyThemeToNativeChrome(theme.V2, { tabBar: true }));
+  assert.doesNotThrow(() => theme.setNavigationBarTitle('测试'));
+  theme.set(theme.V2);
+  global.wx = {};
+  assert.strictEqual(theme.get(), theme.V1, 'A new client must not inherit Node memory');
+  theme.toggle();
+  assert.strictEqual(theme.get(), theme.V2);
+  global.wx = originalWx;
+  assert.strictEqual(theme.get(), theme.V1);
+});
+
+themeRegression('T05 cache exceptions and absent APIs are silent; readable recovery and new client reset', () => {
+  const theme = freshTheme();
+  const originalWx = global.wx;
+  global.wx = {
+    getStorageSync() { throw new Error('read denied'); },
+    setStorageSync() { throw new Error('quota'); }
+  };
+  assert.strictEqual(theme.get(), theme.V1);
+  assert.strictEqual(theme.set(theme.V2), theme.V2);
+  assert.strictEqual(theme.get(), theme.V2);
+  assert.strictEqual(theme.toggle(), theme.V1);
+  theme.set(theme.V2);
+  global.wx.getStorageSync = () => '';
+  assert.strictEqual(theme.get(), theme.V1);
+  theme.set(theme.V2);
+  global.wx = Object.defineProperty({}, 'getStorageSync', { get() { throw new Error('accessor unavailable'); } });
+  assert.strictEqual(theme.get(), theme.V1);
+  assert.doesNotThrow(() => theme.set(theme.V2));
+  global.wx = originalWx;
+  assert.strictEqual(theme.get(), theme.V1);
+});
+
+themeRegression('T06 native shell: exact V1/V2 colors, legal frontColor and Tab-only icon synchronization', () => {
+  const theme = freshTheme();
+  [theme.V1, theme.V2].forEach((value) => {
+    const dark = value === theme.V1;
+    const calls = captureChrome();
+    theme.applyThemeToNativeChrome(value);
+    assert.deepStrictEqual(calls.map((c) => c.name), nativeNames.slice(0, 3));
+    const nav = calls[0];
+    assert.strictEqual(nav.frontColor, dark ? '#ffffff' : '#000000');
+    assert.strictEqual(nav.backgroundColor, dark ? '#0A0F18' : '#F5F5F7');
+    assert.strictEqual(calls[1].backgroundColor, nav.backgroundColor);
+    assert.strictEqual(calls[1].backgroundColorTop, nav.backgroundColor);
+    assert.strictEqual(calls[1].backgroundColorBottom, nav.backgroundColor);
+    assert.strictEqual(calls[2].textStyle, dark ? 'light' : 'dark');
+    calls.length = 0;
+    theme.applyThemeToNativeChrome(value, { tabBar: true });
+    const tab = calls.find((c) => c.name === 'setTabBarStyle');
+    assert.deepStrictEqual([tab.backgroundColor, tab.color, tab.selectedColor, tab.borderStyle],
+      dark ? ['#0C121C', '#8A99AF', '#FF7A1A', 'black'] : ['#FFFFFF', '#64748B', '#EA580C', 'white']);
+    assert.deepStrictEqual(calls.filter((c) => c.name === 'setTabBarItem').map((c) => c.index), [0, 1, 2, 3]);
+    calls.filter((c) => c.name === 'setTabBarItem').forEach((c, index) => {
+      assert.strictEqual(c.iconPath, (dark ? theme.ICONS_DARK : theme.ICONS_LIGHT)[index].icon);
+      assert.strictEqual(c.selectedIconPath, (dark ? theme.ICONS_DARK : theme.ICONS_LIGHT)[index].active);
+    });
+    calls.forEach((c) => assert.strictEqual(typeof c.fail, 'function'));
+  });
+});
+
+themeRegression('T07 each missing native API leaves all other shell and icon calls intact', () => {
+  const theme = freshTheme();
+  nativeNames.forEach((missing) => {
+    const calls = captureChrome();
+    delete wx[missing];
+    assert.doesNotThrow(() => theme.applyThemeToNativeChrome(theme.V2, { tabBar: true }));
+    nativeNames.filter((name) => name !== missing).forEach((name) => {
+      assert.strictEqual(calls.filter((c) => c.name === name).length, nativeCallCount(name), missing + '/' + name);
+    });
+  });
+});
+
+themeRegression('T08 each throwing native API is isolated, including property access failures', () => {
+  const theme = freshTheme();
+  nativeNames.forEach((broken) => {
+    for (const accessor of [false, true]) {
+      const calls = captureChrome();
+      if (accessor) Object.defineProperty(wx, broken, { configurable: true, get() { throw new Error('missing platform property'); } });
+      else wx[broken] = () => { throw new Error('simulator throw'); };
+      assert.doesNotThrow(() => theme.applyThemeToNativeChrome(theme.V2, { tabBar: true }));
+      nativeNames.filter((name) => name !== broken).forEach((name) => {
+        assert.strictEqual(calls.filter((c) => c.name === name).length, nativeCallCount(name), broken + '/' + name);
+      });
+      delete wx[broken];
+    }
+  });
+});
+
+themeRegression('T09 each asynchronous native fail is silent and never aborts remaining synchronization', () => {
+  const theme = freshTheme();
+  nativeNames.forEach((broken) => {
+    const calls = captureChrome();
+    wx[broken] = (options) => { calls.push({ name: broken, ...options }); options.fail({ errMsg: 'not supported' }); };
+    assert.doesNotThrow(() => theme.applyThemeToNativeChrome(theme.V1, { tabBar: true }));
+    nativeNames.forEach((name) => assert.strictEqual(calls.filter((c) => c.name === name).length, nativeCallCount(name)));
+  });
+});
+
+themeRegression('T10 one failed TabBar item cannot skip later items; optional native title is guarded', () => {
+  const theme = freshTheme();
+  for (let brokenIndex = 0; brokenIndex < 4; brokenIndex += 1) {
+    const indexes = [];
+    wx.setTabBarItem = ({ index }) => { indexes.push(index); if (index === brokenIndex) throw new Error('item error'); };
+    theme.applyNative(theme.V1, { tabBar: true });
+    assert.deepStrictEqual(indexes, [0, 1, 2, 3]);
+  }
+  [undefined, () => { throw new Error('title error'); }, ({ fail }) => fail({})].forEach((api) => {
+    wx.setNavigationBarTitle = api;
+    assert.doesNotThrow(() => theme.setNavigationBarTitle('球员 · 个人主页'));
+  });
+});
+
+themeRegression('T11 syncPageTheme and toggle only patch theme; cached business/role data remain identical', () => {
+  const theme = freshTheme();
+  const page = createTestPage('../pages/index/index');
+  page.onShow();
+  const beforeUi = clone(page.data);
+  const beforeStore = clone(memoryStore);
+  const patches = [];
+  const setData = page.setData;
+  page.setData = function (patch, callback) { patches.push(patch); setData.call(this, patch, callback); };
+  page.onToggleTheme();
+  assert.deepStrictEqual(patches, [{ theme: theme.V2 }]);
+  assert.deepStrictEqual({ ...page.data, theme: beforeUi.theme }, beforeUi);
+  const { bball_theme_v1: preference, ...afterBusiness } = memoryStore;
+  assert.deepStrictEqual(afterBusiness, beforeStore);
+  assert.strictEqual(preference, theme.V2);
+});
+
+themeRegression('T12 shared toggle: current-theme moon/sun SVG, accessible label and all 8 root bindings', () => {
+  const css = readSource('app.wxss');
+  const template = readSource('templates/theme-toggle.wxml');
+  const icons = [...css.matchAll(/data:image\/svg\+xml;base64,([^"\)]+)/g)].map((m) => Buffer.from(m[1], 'base64').toString());
+  assert.strictEqual(icons.length, 2);
+  assert.ok(icons[0].includes('stroke="#FFD24A"') && icons[0].includes('M21 12.8A9'));
+  assert.ok(icons[1].includes('stroke="#FF5A1F"') && icons[1].includes('<circle'));
+  assert.ok(template.includes('aria-role="button"'));
+  assert.ok(template.includes("theme === 'theme-v1' ? '当前暗黑模式，点击切换为亮白模式' : '当前亮白模式，点击切换为暗黑模式'"));
+  assert.ok(!template.includes('isAdmin'));
+  appJson.pages.forEach((route) => {
+    const wxml = readSource(route + '.wxml');
+    assert.ok(wxml.includes('<view class="app-root {{theme}}">'));
+    assert.strictEqual((wxml.match(/<template is="theme-toggle"/g) || []).length, 1);
+    assert.ok(wxml.includes('data="{{theme: theme}}"'));
+    assert.ok(wxml.includes('src="../../templates/theme-toggle.wxml"'));
+  });
+});
+
+function loadPageForTheme(route) {
+  const page = createTestPage('../' + route);
+  page.onLoad({ id: 'match_seed_1', teamId: 'team_thunder', playerId: 'rp_3', scheduleId: 'sch_seed_1' });
+  page.onShow();
+  return page;
+}
+
+themeRegression('T13 all 8 actual onLoad/onShow lifecycles synchronize V1 and persisted V2 with correct shell scope', () => {
+  const theme = freshTheme();
+  [theme.V1, theme.V2].forEach((value) => {
+    if (value === theme.V2) theme.set(value);
+    appJson.pages.forEach((route, index) => {
+      const calls = captureChrome();
+      const page = createTestPage('../' + route);
+      assert.strictEqual(page.data.theme, theme.V1);
+      page.onLoad({ id: 'match_seed_1', teamId: 'team_thunder', playerId: 'rp_3', scheduleId: 'sch_seed_1' });
+      assert.strictEqual(page.data.theme, value, route + ' onLoad');
+      page.onShow();
+      assert.strictEqual(page.data.theme, value, route + ' onShow');
+      assert.strictEqual(calls.filter((c) => c.name === 'setNavigationBarColor').length, 2);
+      assert.strictEqual(calls.filter((c) => c.name === 'setTabBarStyle').length, index < 4 ? 2 : 0);
+      assert.strictEqual(calls.filter((c) => c.name === 'setTabBarItem').length, index < 4 ? 8 : 0);
+      assert.ok(calls.filter((c) => c.frontColor).every((c) => c.frontColor === (value === theme.V1 ? '#ffffff' : '#000000')));
+      if (page.onUnload) page.onUnload();
+    });
+  });
+});
+
+themeRegression('T14 viewer can toggle all 8 handlers while lifecycle access guards and role stay intact', () => {
+  const theme = freshTheme();
+  auth.switchToViewer();
+  const redirects = [];
+  const waits = [];
+  wx.redirectTo = (o) => redirects.push(o.url);
+  global.setTimeout = (callback, ms) => { waits.push(ms); return 1; };
+  appJson.pages.forEach((route) => {
+    delete memoryStore[theme.KEY];
+    const page = loadPageForTheme(route);
+    assert.strictEqual(page.data.theme, theme.V1);
+    page.onToggleTheme();
+    assert.strictEqual(page.data.theme, theme.V2);
+    assert.strictEqual(auth.getRole(), 'viewer');
+    assert.strictEqual(memoryStore[theme.KEY], theme.V2);
+    page.onToggleTheme();
+    assert.strictEqual(page.data.theme, theme.V1);
+    if (page.onUnload) page.onUnload();
+  });
+  assert.ok(redirects.includes('/pages/match-detail/match-detail?id=match_seed_1'), 'Live viewer redirect remains');
+  assert.deepStrictEqual(waits, [600], 'Setup viewer return remains; theme creates no timers');
+});
+
+themeRegression('T15 cross-page matrix: every A toggle reaches every B onShow and return in both directions', () => {
+  const theme = freshTheme();
+  const pages = appJson.pages.map(loadPageForTheme);
+  pages.forEach((a) => pages.forEach((b, index) => {
+    theme.set(theme.V1);
+    a.onShow();
+    a.onToggleTheme();
+    const calls = captureChrome();
+    b.onShow();
+    assert.strictEqual(b.data.theme, theme.V2);
+    assert.strictEqual(calls[0].frontColor, '#000000');
+    assert.strictEqual(calls.filter((c) => c.name === 'setTabBarStyle').length, index < 4 ? 1 : 0);
+    a.onToggleTheme();
+    b.onShow();
+    assert.strictEqual(b.data.theme, theme.V1);
+    assert.strictEqual(calls.filter((c) => c.name === 'setNavigationBarColor').pop().frontColor, '#ffffff');
+  }));
+  pages.forEach((p) => { if (p.onUnload) p.onUnload(); });
+});
+
+themeRegression('T16 original business lifecycles still load list/counts/IDs/schedule-prefill/computed/profile', () => {
+  freshTheme();
+  const pages = appJson.pages.map(loadPageForTheme);
+  assert.strictEqual(pages[0].data.summary.totalMatches, 2);
+  assert.strictEqual(pages[1].data.counts.all, 3);
+  assert.strictEqual(pages[2].data.list.length, 10);
+  assert.strictEqual(pages[3].data.teams.length, 2);
+  assert.strictEqual(pages[3]._unloaded, false);
+  assert.strictEqual(pages[4].data.fromScheduleId, 'sch_seed_1');
+  assert.strictEqual(pages[4].data.homeTeam.rosterTeamId, 'team_thunder');
+  assert.strictEqual(pages[4].data.homeTeam.players[2].rosterPlayerId, 'rp_3');
+  assert.strictEqual(pages[5].data.matchId, 'match_seed_1');
+  assert.ok(pages[5].data.homeScore > 0);
+  assert.strictEqual(pages[6].data.matchId, 'match_seed_1');
+  assert.ok(pages[6].data.computed.mvp);
+  assert.strictEqual(pages[7].data.playerId, 'rp_3');
+  assert.strictEqual(pages[7].data.career.gp, 2);
+  const fallback = createTestPage('../pages/player-profile/player-profile');
+  fallback.onLoad({ name: encodeURIComponent('临时 球员'), teamName: encodeURIComponent('自由队'), number: '99' });
+  fallback.onShow();
+  assert.strictEqual(fallback.data.player.name, '临时 球员');
+  pages[3].onUnload();
+  assert.strictEqual(pages[3]._unloaded, true);
+});
+
+themeRegression('T17 theme preserves live selection, setup drafts and open team/profile/schedule modals', () => {
+  freshTheme();
+  const setup = loadPageForTheme('pages/match-setup/match-setup');
+  setup.onDraftInput({ ...tap({ side: 'home', field: 'name' }), detail: { value: '未提交球员' } });
+  const beforeSetup = clone(setup.data);
+  setup.onToggleTheme(); setup.onShow();
+  assert.deepStrictEqual({ ...setup.data, theme: beforeSetup.theme }, beforeSetup);
+  const live = loadPageForTheme('pages/match-live/match-live');
+  live.onSwitchSide(tap({ side: 'away' }));
+  live.onSelectPlayer(tap({ id: live.data.activePlayers[1].id }));
+  live.onOpenAddModal();
+  live.onNewNameInput({ detail: { value: '待加球员' } });
+  const selected = live.data.selectedPlayerId;
+  live.onToggleTheme(); live.onShow();
+  assert.strictEqual(live.data.selectedPlayerId, selected);
+  assert.strictEqual(live.data.newPlayerName, '待加球员');
+  assert.strictEqual(live.data.showAddModal, true);
+  const roster = rosterPage();
+  roster.onToggleTeam(tap({ id: 'team_thunder' }));
+  openTeam(roster); teamInput(roster, '未保存队名');
+  const session = roster.data.editSession;
+  roster.onToggleTheme(); roster.onShow();
+  assert.strictEqual(roster.data.teamEditForm.name, '未保存队名');
+  assert.strictEqual(roster.data.editSession, session);
+  assert.strictEqual(roster.data.showTeamEditModal, true);
+  assert.deepStrictEqual(roster.data.expandedTeamIds, ['team_thunder']);
+  const schedule = loadPageForTheme('pages/schedule/schedule');
+  schedule.onOpenCreateModal();
+  schedule.onFormInput({ ...tap({ field: 'title' }), detail: { value: '未保存赛程' } });
+  schedule.onToggleTheme(); schedule.onShow();
+  assert.strictEqual(schedule.data.showFormModal, true);
+  assert.strictEqual(schedule.data.form.title, '未保存赛程');
+  const profile = loadPageForTheme('pages/player-profile/player-profile');
+  profile.onOpenEdit();
+  profile.onEditInput({ ...tap({ field: 'bio' }), detail: { value: '未保存简介' } });
+  profile.onToggleTheme(); profile.onShow();
+  assert.strictEqual(profile.data.showEditModal, true);
+  assert.strictEqual(profile.data.editForm.bio, '未保存简介');
+  roster.onUnload();
+});
+
+themeRegression('T18 both themes: all 13 event handlers, EFF/quarter fouls/MVP and complete undo round trip', () => {
+  const theme = freshTheme();
+  [theme.V1, theme.V2].forEach((value) => {
+    theme.set(value);
+    storage.saveMatches([matchWithEvents()]);
+    const live = createTestPage('../pages/match-live/match-live');
+    live.onLoad({ id: testMatch.id }); live.onShow();
+    live.onSelectPlayer(tap({ id: 'h1' }));
+    stats.EVENT_TYPES.forEach(({ key }, index) => {
+      live.onToggleTheme();
+      live.onRecordEvent(tap({ type: key }));
+      assert.strictEqual(live.data.match.events.length, index + 1);
+      assert.strictEqual(live.data.selectedPlayerId, 'h1');
+    });
+    const computed = stats.computeMatchStats(live.data.match);
+    assert.strictEqual(computed.homeScore, 6);
+    assert.strictEqual(computed.awayScore, 0);
+    assert.strictEqual(computed.playerMap.h1.eff, 7);
+    assert.strictEqual(computed.playerMap.h1.reb, 2);
+    assert.strictEqual(computed.quarterFouls.Q1.home, 1);
+    assert.strictEqual(computed.mvp.id, 'h1');
+    for (let index = 0; index < 13; index += 1) live.onUndoLast();
+    assert.strictEqual(live.data.homeScore, 0);
+    assert.strictEqual(live.data.match.events.length, 0);
+    assert.strictEqual(stats.computeMatchStats(live.data.match).mvp, null);
+  });
+});
+
+themeRegression('T19 theme resources: 8 transparent 48x48 dark PNGs, original V2 set and valid paths', () => {
+  const theme = freshTheme();
+  assert.strictEqual(fs.readdirSync(path.join(rootDir, 'assets/icons/dark')).length, 8);
+  [...theme.ICONS_DARK, ...theme.ICONS_LIGHT].forEach((item) => {
+    [item.icon, item.active].forEach((file) => {
+      const data = fs.readFileSync(path.join(rootDir, file));
+      assert.strictEqual(data.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+      assert.strictEqual(data[25], 6, 'RGBA alpha channel required');
+      if (file.includes('/dark/')) {
+        assert.strictEqual(data.readUInt32BE(16), 48);
+        assert.strictEqual(data.readUInt32BE(20), 48);
+      }
+    });
+  });
+  appJson.tabBar.list.forEach((tab, index) => {
+    assert.strictEqual('/' + tab.iconPath, theme.ICONS_DARK[index].icon);
+    assert.strictEqual('/' + tab.selectedIconPath, theme.ICONS_DARK[index].active);
+  });
+});
+
+function projectFiles(dir = rootDir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === '.git' || entry.name === 'node_modules') return [];
+    const file = path.join(dir, entry.name);
+    return entry.isDirectory() ? projectFiles(file) : [file];
+  });
+}
+
+themeRegression('T20 JSON/template references, token vocabulary, input placeholders and no runtime dependencies', () => {
+  const css = readSource('app.wxss');
+  const tokens = new Set([...css.matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+  projectFiles().forEach((file) => {
+    if (file.endsWith('.json')) {
+      const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+      Object.values(config.usingComponents || {}).forEach((ref) => {
+        if (!ref.startsWith('plugin://')) assert.ok(fs.existsSync(path.resolve(path.dirname(file), ref + '.json')));
+      });
+    }
+    if (file.endsWith('.wxss')) {
+      const src = fs.readFileSync(file, 'utf8');
+      if (file !== path.join(rootDir, 'app.wxss')) assert.ok(!/#([\da-f]{3,8})\b|rgba?\(/i.test(src), file + ' hardcoded color');
+      [...src.matchAll(/var\((--[\w-]+)\)/g)].forEach((m) => assert.ok(tokens.has(m[1]), 'Missing token ' + m[1]));
+    }
+    if (file.endsWith('.wxml')) {
+      const src = fs.readFileSync(file, 'utf8');
+      [...src.matchAll(/<(?:import|include)\s+src="([^"]+)"/g)].forEach((m) => assert.ok(fs.existsSync(path.resolve(path.dirname(file), m[1]))));
+      [...src.matchAll(/<input\b[^>]*>/g)].forEach((m) => assert.ok(m[0].includes('placeholder-class="input-placeholder"')));
+    }
+  });
+  assert.ok(!fs.existsSync(path.join(rootDir, 'node_modules')));
+  assert.ok(!fs.existsSync(path.join(rootDir, 'package.json')));
+});
+
+themeRegression('T21 CUIT branding: all repository files, native/config identity and report heading/opponent line', () => {
+  const forbidden = String.fromCodePoint(0x7bee, 0x575b, 0x6570, 0x636e, 0x5b98);
+  projectFiles().forEach((file) => assert.ok(!fs.readFileSync(file).includes(Buffer.from(forbidden)), 'Old brand in ' + file));
+  const brand = 'CUIT 篮球数据记录';
+  assert.strictEqual(appJson.window.navigationBarTitleText, brand);
+  assert.strictEqual(JSON.parse(readSource('pages/index/index.json')).navigationBarTitleText, brand);
+  const projectConfig = JSON.parse(readSource('project.config.json'));
+  assert.strictEqual(projectConfig.projectname, brand);
+  assert.ok(projectConfig.description.includes(brand));
+  assert.ok(projectConfig.appid === 'touristappid' || /^wx[\da-f]{16}$/.test(projectConfig.appid));
+  assert.strictEqual(projectConfig.libVersion, '3.4.0');
+  assert.ok(readSource('app.js').includes("appName: '" + brand + "'"));
+  assert.ok(readSource('README.md').startsWith('# ' + brand));
+  assert.ok(readSource('pages/index/index.wxml').includes('hero-title">' + brand));
+  const lines = stats.formatTextReport(testMatch, res).split('\n');
+  assert.strictEqual(lines[0], '🏀 ' + brand + ' · 本场战报');
+  assert.strictEqual(lines[1], '🏀 【红队 14 : 12 蓝队】');
+});
+
+function themeTokens(value) {
+  const body = readSource('app.wxss').match(new RegExp('\\.' + value + '\\s*\\{([^}]+)\\}'))[1];
+  return Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
+}
+function color(value) {
+  if (value.startsWith('#')) {
+    const h = value.slice(1);
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1);
+  }
+  const nums = value.match(/[\d.]+/g).map(Number);
+  return nums.length === 3 ? nums.concat(1) : nums;
+}
+function over(fg, bg) {
+  return fg.slice(0, 3).map((v, i) => v * fg[3] + bg[i] * (1 - fg[3])).concat(1);
+}
+function colors(value, background = [0, 0, 0, 1]) {
+  const found = value.match(/#[\da-fA-F]{6}|rgba?\([^)]*\)/g);
+  assert.ok(found, 'Unrecognized color ' + value);
+  return found.map((c) => over(color(c), background));
+}
+function contrast(a, b) {
+  const luminance = (rgb) => rgb.slice(0, 3).map((v) => v / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((total, v, i) => total + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const la = luminance(a), lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+function checkTokenPair(tokens, fg, bg, under, threshold = 4.5) {
+  const ratios = colors(tokens[bg], under).map((surface) => contrast(over(color(tokens[fg]), surface), surface));
+  assert.ok(Math.min(...ratios) >= threshold, fg + '/' + bg + ' minimum=' + Math.min(...ratios).toFixed(3));
+  return Math.min(...ratios);
+}
+
+themeRegression('T22 actual token contrast: four status badges and every 13-key foreground on gradient endpoints', () => {
+  ['theme-v1', 'theme-v2'].forEach((value) => {
+    const tokens = themeTokens(value);
+    const under = color(tokens['--bg-card']);
+    ['pending', 'live', 'finished', 'started', 'make', 'make3', 'makeft', 'miss', 'reb', 'pos', 'neg'].forEach((key) => {
+      checkTokenPair(tokens, '--' + key + '-fg', '--' + key + '-bg', under);
+    });
+    const wxml = readSource('pages/match-live/match-live.wxml');
+    const keys = [...wxml.matchAll(/class="act-btn [^"]+" data-type="([^"]+)"/g)].map((m) => m[1]);
+    assert.strictEqual(keys.length, 13);
+    assert.deepStrictEqual([...keys].sort(), stats.EVENT_TYPES.map((e) => e.key).sort());
+    const css = readSource('pages/match-live/match-live.wxss');
+    assert.ok(/\.act-sub\s*\{[^}]*opacity: 1;/.test(css));
+    const actions = { 'act-make': 'make', 'act-make-three': 'make3', 'act-make-ft': 'makeft',
+      'act-miss': 'miss', 'act-reb': 'reb', 'act-pos': 'pos', 'act-neg': 'neg' };
+    Object.entries(actions).forEach(([className, key]) => {
+      const body = css.match(new RegExp('\\.' + className + '\\s*\\{([^}]+)\\}'))[1];
+      assert.ok(body.includes('background: var(--' + key + '-bg)'));
+      assert.ok(body.includes('color: var(--' + key + '-fg)'));
+    });
+    assert.ok(wxml.includes("item.type === 'oreb' || item.type === 'dreb' ? 'reb' : item.tone"));
+    assert.ok(/\.tone-reb\s*\{[^}]*color: var\(--reb-fg\);/.test(css));
+  });
+});
+
+themeRegression('T23 actual token contrast: gold MVP, dark cards/banner, jersey, rank badges, score and progress', () => {
+  ['theme-v1', 'theme-v2'].forEach((value) => {
+    const t = themeTokens(value), card = color(t['--bg-card']);
+    [['--mvp-fg', '--mvp-bg'], ['--on-brand', '--brand-fill'], ['--on-brand', '--brand'],
+      ['--silver-fg', '--silver-bg'], ['--bronze-fg', '--bronze-bg'], ['--mvp-eff-fg', '--mvp-eff-bg'],
+      ['--on-dark-brand', '--mvp-eff-bg'], ['--gold-fg', '--bg-card']].forEach(([fg, bg]) => checkTokenPair(t, fg, bg, card));
+    ['--on-dark', '--on-dark-secondary', '--on-dark-muted', '--on-dark-brand'].forEach((fg) => {
+      checkTokenPair(t, fg, '--dark-card-bg', card);
+      checkTokenPair(t, fg, '--banner-bg', card);
+    });
+    colors(t['--hero-bg']).forEach((hero) => {
+      const subtle = colors(t['--hero-stats-bg'], hero)[0];
+      ['--text-primary', '--text-secondary', '--text-tertiary', '--text-weak'].forEach((fg) => {
+        assert.ok(contrast(color(t[fg]), subtle) >= 4.5, value + '/' + fg);
+      });
+    });
+    checkTokenPair(t, '--text-primary', '--board-bg', card, 7);
+    const track = colors(t['--bg-subtle'], colors(t['--bg-subtle'], card)[0])[0];
+    ['--brand-fg', '--reb-fg', '--progress-ft'].forEach((fg) => assert.ok(contrast(color(t[fg]), track) >= 3, value + ' progress ' + fg));
+    assert.ok(contrast(color(t['--border-input']), colors(t['--bg-subtle'], card)[0]) >= 1.5);
+  });
+  const mvpCss = readSource('pages/match-detail/match-detail.wxss');
+  ['.mvp-heading', '.mvp-player-name', '.mvp-team-name', '.mg-val', '.mg-lbl'].forEach((selector) => {
+    const block = mvpCss.slice(mvpCss.indexOf(selector));
+    assert.ok(block.slice(0, block.indexOf('}')).includes('var(--mvp-fg)'), selector + ' must not inherit bright primary on gold');
+  });
+});
+
+themeRegression('T24 first-row avoidance, exact toggle hit area, unconditional root and untruncated narrow-screen brand', () => {
+  const css = readSource('app.wxss');
+  assert.ok(/\.theme-toggle\s*\{[^}]*position: fixed;[^}]*top: 20rpx;[^}]*right: 24rpx;[^}]*width: 72rpx; height: 72rpx;/.test(css));
+  assert.ok(/\.theme-safe-row\s*\{[^}]*padding-right: 96rpx;/.test(css));
+  appJson.pages.forEach((route) => assert.ok(readSource(route + '.wxml').includes('theme-safe-row')));
+  assert.ok(!appJson.window.navigationStyle || appJson.window.navigationStyle === 'default');
+  const home = readSource('pages/index/index.wxss');
+  assert.ok(/\.hero-title\s*\{[^}]*font-size: 34rpx;[^}]*white-space: nowrap;/.test(home));
+  assert.ok(!/\.hero-title\s*\{[^}]*(ellipsis|overflow: hidden)/.test(home));
+  assert.ok(/\.hero-top\s*\{[^}]*flex-direction: column;/.test(home));
+  [320, 414].forEach((width) => {
+    const unit = width / 750;
+    // Conservative 10em estimate: header padding + reserved button lane, role badge is below.
+    assert.ok(10 * 34 * unit < (750 - 56 - 96) * unit);
+  });
+});
+
+themeRegression('T25 repeated theme handlers create no timers and never call storage business writers', () => {
+  const theme = freshTheme();
+  const pages = appJson.pages.map(loadPageForTheme);
+  global.setTimeout = () => assert.fail('Theme must not start a timeout');
+  global.setInterval = () => assert.fail('Theme must not start an interval');
+  const original = wx.setStorageSync;
+  const writes = [];
+  wx.setStorageSync = (key, value) => {
+    writes.push(key);
+    assert.strictEqual(key, theme.KEY);
+    original(key, value);
+  };
+  pages.forEach((page) => {
+    for (let index = 0; index < 10; index += 1) page.onToggleTheme();
+  });
+  assert.strictEqual(writes.length, 80);
+  assert.strictEqual(auth.getRole(), 'admin');
+});
+
+console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups = ${7 + businessRegressionGroups + themeGroups} total groups) ---`);

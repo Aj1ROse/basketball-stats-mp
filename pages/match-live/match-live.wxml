@@ -1,6 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="live-page" wx:if="{{match}}">
   <!-- 顶部深色记分牌 -->
   <view class="board">
+    <view class="board-topline theme-safe-row">实时记分 · {{match.currentQuarter}}</view>
     <view class="board-scores">
       <view class="board-team">
         <text class="board-team-name">{{match.homeTeam.name}}</text>
@@ -167,7 +170,7 @@
           <text class="ev-q">{{item.quarter}}</text>
           <text class="ev-side {{item.teamSide === 'home' ? 'home' : 'away'}}">{{item.teamSide === 'home' ? '主' : '客'}}</text>
           <text class="ev-player">#{{item.playerNumber}} {{item.playerName}}</text>
-          <text class="ev-type tone-{{item.tone}}">{{item.label}}</text>
+          <text class="ev-type tone-{{item.type === 'oreb' || item.type === 'dreb' ? 'reb' : item.tone}}">{{item.label}}</text>
         </view>
         <view class="flex-row">
           <text class="ev-time">{{item.timeText}}</text>
@@ -187,7 +190,7 @@
   <view class="modal-mask" wx:if="{{showAddModal}}" bindtap="onCloseAddModal">
     <view class="modal-box" catchtap="noop">
       <view class="modal-title">临时添加球员（{{activeSide === 'home' ? match.homeTeam.name : match.awayTeam.name}}）</view>
-      <input
+      <input placeholder-class="input-placeholder"
         class="modal-input"
         type="number"
         maxlength="3"
@@ -195,7 +198,7 @@
         value="{{newPlayerNum}}"
         bindinput="onNewNumInput"
       />
-      <input
+      <input placeholder-class="input-placeholder"
         class="modal-input"
         placeholder="球员姓名"
         value="{{newPlayerName}}"
@@ -207,4 +210,7 @@
       </view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

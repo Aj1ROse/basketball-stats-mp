@@ -1,9 +1,15 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 const auth = require('../../utils/auth');
 
 Page({
+  onToggleTheme() {
+    theme.togglePageTheme(this, {});
+  },
+
   data: {
+    theme: 'theme-v1',
     isAdmin: false,
     matchId: '',
     match: null,
@@ -16,10 +22,12 @@ Page({
   },
 
   onLoad(options) {
+    theme.syncPageTheme(this, {});
     this.setData({ matchId: options.id || '' });
   },
 
   onShow() {
+    theme.syncPageTheme(this, {});
     this.setData({ isAdmin: auth.isAdmin() });
     this.loadDetail();
   },

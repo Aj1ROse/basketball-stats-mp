@@ -1,10 +1,12 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="container setup-page">
   <!-- 比赛基础信息 -->
   <view class="card">
-    <view class="section-title">比赛信息</view>
+    <view class="section-title theme-safe-row">比赛信息</view>
     <view class="form-row">
       <text class="form-label">赛事名称</text>
-      <input
+      <input placeholder-class="input-placeholder"
         class="form-input"
         placeholder="选填，如：周五晚灯光场"
         value="{{title}}"
@@ -34,7 +36,7 @@
 
     <view class="form-row">
       <text class="form-label">主队名称</text>
-      <input
+      <input placeholder-class="input-placeholder"
         class="form-input"
         placeholder="输入主队名称"
         value="{{homeTeam.name}}"
@@ -53,7 +55,7 @@
     <view class="empty-hint" wx:else>暂未添加球员，可在下方快速录入或一键导入</view>
 
     <view class="add-row">
-      <input
+      <input placeholder-class="input-placeholder"
         class="input-num"
         type="number"
         maxlength="3"
@@ -63,7 +65,7 @@
         data-field="number"
         bindinput="onDraftInput"
       />
-      <input
+      <input placeholder-class="input-placeholder"
         class="input-name"
         placeholder="球员姓名（可只填号码）"
         value="{{homeDraft.name}}"
@@ -90,7 +92,7 @@
 
     <view class="form-row">
       <text class="form-label">客队名称</text>
-      <input
+      <input placeholder-class="input-placeholder"
         class="form-input"
         placeholder="输入客队名称"
         value="{{awayTeam.name}}"
@@ -109,7 +111,7 @@
     <view class="empty-hint" wx:else>暂未添加球员，可在下方快速录入或一键导入</view>
 
     <view class="add-row">
-      <input
+      <input placeholder-class="input-placeholder"
         class="input-num"
         type="number"
         maxlength="3"
@@ -119,7 +121,7 @@
         data-field="number"
         bindinput="onDraftInput"
       />
-      <input
+      <input placeholder-class="input-placeholder"
         class="input-name"
         placeholder="球员姓名（可只填号码）"
         value="{{awayDraft.name}}"
@@ -136,4 +138,7 @@
 
 <view class="sticky-footer">
   <view class="btn-primary" bindtap="onStartMatch">开始比赛记分</view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

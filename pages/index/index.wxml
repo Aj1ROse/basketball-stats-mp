@@ -1,9 +1,11 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="page-wrap">
   <!-- 顶部战绩看板与新建入口 -->
   <view class="hero">
-    <view class="hero-top flex-between">
+    <view class="hero-top flex-between theme-safe-row">
       <view>
-        <view class="hero-title">球场专业数据记录</view>
+        <view class="hero-title">CUIT 篮球数据记录</view>
         <view class="hero-sub">比分 · 前后场板 · 命中率 · EFF 效率值</view>
       </view>
       <view
@@ -145,4 +147,7 @@
       <view class="empty-desc">{{isAdmin ? '点击上方「+ 新建一场比赛」，立即开始记录球场数据' : '管理员暂未发布比赛记录，稍后再来看看'}}</view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

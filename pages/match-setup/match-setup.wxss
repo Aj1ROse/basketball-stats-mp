@@ -5,7 +5,7 @@
 .section-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--text-primary);
   margin-bottom: 18rpx;
 }
 
@@ -15,6 +15,8 @@
 
 .team-header {
   margin-bottom: 18rpx;
+  flex-wrap: wrap;
+  gap: 18rpx;
 }
 
 .dot {
@@ -25,11 +27,11 @@
 }
 
 .dot-home {
-  background: #EA580C;
+  background: var(--brand);
 }
 
 .dot-away {
-  background: #2563EB;
+  background: var(--reb-fg);
 }
 
 .gap-sm {
@@ -38,40 +40,47 @@
 
 .mini-btn {
   font-size: 22rpx;
-  color: #EA580C;
-  background: #FFF7ED;
-  border: 1rpx solid #FED7AA;
+  color: var(--brand-fg);
+  background: var(--brand-soft-bg);
+  border: 1rpx solid var(--brand-soft-border);
   padding: 6rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
   font-weight: 600;
 }
 
 .mini-btn-ghost {
   font-size: 22rpx;
-  color: #64748B;
-  background: #F1F5F9;
+  color: var(--text-tertiary);
+  background: var(--bg-subtle);
   padding: 6rpx 14rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
 }
 
 .form-row {
   display: flex;
   align-items: center;
   padding: 14rpx 0;
-  border-bottom: 1rpx solid #F1F5F9;
+  border-bottom: 1rpx solid var(--border);
 }
 
 .form-label {
   width: 140rpx;
   font-size: 26rpx;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 500;
+  flex-shrink: 0;
 }
 
 .form-input {
   flex: 1;
   font-size: 28rpx;
-  color: #0F172A;
+  min-height: 72rpx;
+  padding: 0 16rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
+
+  color: var(--text-primary);
 }
 
 .picker-wrap {
@@ -80,8 +89,14 @@
 
 .picker-val {
   font-size: 28rpx;
-  color: #0F172A;
+  color: var(--text-primary);
   font-weight: 500;
+  min-height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 16rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
 }
 
 .player-chips {
@@ -94,44 +109,45 @@
 .player-chip {
   display: inline-flex;
   align-items: center;
-  background: #FFF7ED;
-  border: 1rpx solid #FDBA74;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 8rpx 14rpx;
+  color: var(--text-primary);
 }
 
 .away-chip {
-  background: #EFF6FF;
-  border-color: #93C5FD;
+  background: var(--reb-bg);
+  border-color: var(--reb-border);
 }
 
 .chip-num {
   font-size: 24rpx;
   font-weight: 800;
-  color: #EA580C;
+  color: var(--brand-fg);
   margin-right: 8rpx;
 }
 
 .away-num {
-  color: #2563EB;
+  color: var(--reb-fg);
 }
 
 .chip-name {
   font-size: 25rpx;
-  color: #1E293B;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
 .chip-del {
   margin-left: 12rpx;
   font-size: 28rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   padding: 0 4rpx;
 }
 
 .empty-hint {
   font-size: 24rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   padding: 20rpx 0;
 }
 
@@ -145,37 +161,42 @@
 .input-num {
   width: 120rpx;
   height: 72rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 16rpx;
   font-size: 26rpx;
   text-align: center;
+
+  color: var(--text-primary);
 }
 
 .input-name {
   flex: 1;
   height: 72rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 18rpx;
   font-size: 26rpx;
+
+  color: var(--text-primary);
 }
 
 .add-btn {
   height: 72rpx;
   line-height: 72rpx;
   padding: 0 24rpx;
-  background: #0F172A;
-  color: #FFFFFF;
-  border-radius: 12rpx;
+  background: var(--brand);
+  color: var(--on-brand);
+  border-radius: var(--radius-sm);
   font-size: 25rpx;
   font-weight: 600;
 }
 
 .away-add {
-  background: #1D4ED8;
+  background: var(--away-fill);
+  color: var(--on-away);
 }
 
 .bottom-spacer {
@@ -187,8 +208,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: #FFFFFF;
+  background: var(--bg-card);
   padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
-  box-shadow: 0 -4rpx 16rpx rgba(15, 23, 42, 0.08);
+  box-shadow: var(--shadow-footer);
   z-index: 20;
 }

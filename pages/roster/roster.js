@@ -1,10 +1,20 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const auth = require('../../utils/auth');
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 Page({
+  onLoad() {
+    theme.syncPageTheme(this, { tabBar: true });
+  },
+
+  onToggleTheme() {
+    theme.togglePageTheme(this, { tabBar: true });
+  },
+
   data: {
+    theme: 'theme-v1',
     isAdmin: false,
     teams: [],
     expandedTeamIds: [],
@@ -23,6 +33,7 @@ Page({
   },
 
   onShow() {
+    theme.syncPageTheme(this, { tabBar: true });
     this._unloaded = false;
     this.setData({ isAdmin: auth.isAdmin() });
     this.loadTeams();
@@ -47,7 +58,7 @@ Page({
       title: '修改管理员口令',
       editable: true,
       placeholderText: '请输入新口令（至少4位）',
-      confirmColor: '#EA580C',
+      confirmColor: theme.dialogColor(),
       success: (res) => {
         if (!res.confirm) return;
         const result = auth.setPasscode(res.content);
@@ -306,7 +317,7 @@ Page({
     wx.showModal({
       title: '删除球队',
       content: `确定删除「${name}」吗？（不会影响已记录的历史比赛）`,
-      confirmColor: '#DC2626',
+      confirmColor: theme.dialogColor(true),
       success: (res) => {
         if (res.confirm && auth.requireAdmin('删除球队')) {
           const next = storage.getTeams().filter((t) => t.id !== id);
@@ -387,7 +398,7 @@ Page({
     wx.showModal({
       title: '恢复示例数据',
       content: '将恢复内置的 2 支球队、2 场演示比赛与 3 场演示赛程，现有本地记录会被覆盖，确定继续？',
-      confirmColor: '#EA580C',
+      confirmColor: theme.dialogColor(),
       success: (res) => {
         if (res.confirm && auth.requireAdmin('恢复数据')) {
           storage.resetToSeedData();
@@ -403,7 +414,7 @@ Page({
     wx.showModal({
       title: '清空所有数据',
       content: '确定清空本地所有球队、比赛和排行榜数据，从零开始记录吗？',
-      confirmColor: '#DC2626',
+      confirmColor: theme.dialogColor(true),
       success: (res) => {
         if (res.confirm && auth.requireAdmin('清空数据')) {
           storage.clearAllData();

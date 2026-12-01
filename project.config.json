@@ -1,5 +1,5 @@
 {
-  "description": "篮球比赛数据记录与球员榜微信小程序 Demo",
+  "description": "CUIT 篮球数据记录 · 篮球比赛数据记录与球员榜微信小程序 Demo",
   "packOptions": {
     "ignore": [
       {
@@ -55,12 +55,13 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.4.0",
-  "appid": "wx740b7be860fbb3fc",
-  "projectname": "basketball-stats-mp",
+  "appid": "touristappid",
+  "projectname": "CUIT 篮球数据记录",
   "condition": {},
   "editorSetting": {
     "tabIndent": "insertSpaces",
     "tabSize": 2
   },
-  "simulatorPluginLibVersion": {}
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false
 }

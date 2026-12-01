@@ -1,8 +1,18 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const auth = require('../../utils/auth');
 
 Page({
+  onShow() {
+    theme.syncPageTheme(this, {});
+  },
+
+  onToggleTheme() {
+    theme.togglePageTheme(this, {});
+  },
+
   data: {
+    theme: 'theme-v1',
     fromScheduleId: '',
     title: '',
     date: '',
@@ -22,6 +32,7 @@ Page({
   },
 
   onLoad(options = {}) {
+    theme.syncPageTheme(this, {});
     if (!auth.requireAdmin('新建比赛')) {
       setTimeout(() => wx.navigateBack(), 600);
       return;

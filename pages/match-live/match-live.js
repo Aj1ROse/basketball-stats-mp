@@ -1,9 +1,15 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 const auth = require('../../utils/auth');
 
 Page({
+  onToggleTheme() {
+    theme.togglePageTheme(this, {});
+  },
+
   data: {
+    theme: 'theme-v1',
     matchId: '',
     match: null,
     quarters: stats.QUARTERS,
@@ -23,10 +29,12 @@ Page({
   },
 
   onLoad(options) {
+    theme.syncPageTheme(this, {});
     this.setData({ matchId: options.id || '' });
   },
 
   onShow() {
+    theme.syncPageTheme(this, {});
     if (!auth.isAdmin()) {
       wx.showToast({ title: '普通用户仅支持查看战报', icon: 'none' });
       wx.redirectTo({
@@ -167,7 +175,7 @@ Page({
     wx.showModal({
       title: '删除单条记录',
       content: `确定删除「${desc}」吗？比分和统计将自动重算。`,
-      confirmColor: '#DC2626',
+      confirmColor: theme.dialogColor(true),
       success: (res) => {
         if (res.confirm) {
           const match = this.data.match;
@@ -193,7 +201,7 @@ Page({
     wx.showModal({
       title: '结束本场比赛',
       content: `当前比分 ${match.homeTeam.name} ${homeScore} : ${awayScore} ${match.awayTeam.name}，确认结束并生成赛后战报？`,
-      confirmColor: '#EA580C',
+      confirmColor: theme.dialogColor(),
       success: (res) => {
         if (res.confirm) {
           match.status = 'finished';

@@ -1,7 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="profile-page" wx:if="{{player && career}}">
   <!-- 顶部深色球员档案卡 -->
   <view class="profile-hero">
-    <view class="hero-top flex-between">
+    <view class="hero-top flex-between theme-safe-row">
       <view class="hero-identity flex-row">
         <view class="jersey-badge">
           <text class="jersey-hash">#</text>
@@ -215,7 +217,7 @@
 
       <view class="m-row">
         <text class="m-label">球衣号码</text>
-        <input
+        <input placeholder-class="input-placeholder"
           class="m-input"
           type="number"
           maxlength="3"
@@ -227,7 +229,7 @@
       </view>
       <view class="m-row">
         <text class="m-label">球员姓名</text>
-        <input
+        <input placeholder-class="input-placeholder"
           class="m-input"
           value="{{editForm.name}}"
           data-field="name"
@@ -243,7 +245,7 @@
       </view>
       <view class="m-row">
         <text class="m-label">身高 (cm)</text>
-        <input
+        <input placeholder-class="input-placeholder"
           class="m-input"
           type="number"
           maxlength="3"
@@ -255,7 +257,7 @@
       </view>
       <view class="m-row">
         <text class="m-label">体重 (kg)</text>
-        <input
+        <input placeholder-class="input-placeholder"
           class="m-input"
           type="number"
           maxlength="3"
@@ -267,7 +269,7 @@
       </view>
       <view class="m-row-col">
         <text class="m-label-top">球风 / 个人简介</text>
-        <input
+        <input placeholder-class="input-placeholder"
           class="m-input-full"
           value="{{editForm.bio}}"
           data-field="bio"
@@ -282,4 +284,7 @@
       </view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

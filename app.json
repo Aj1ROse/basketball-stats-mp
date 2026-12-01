@@ -10,41 +10,41 @@
     "pages/player-profile/player-profile"
   ],
   "window": {
-    "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#0F172A",
-    "navigationBarTitleText": "篮坛数据官",
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#0A0F18",
+    "navigationBarTitleText": "CUIT 篮球数据记录",
     "navigationBarTextStyle": "white",
-    "backgroundColor": "#F1F5F9"
+    "backgroundColor": "#0A0F18"
   },
   "tabBar": {
-    "color": "#64748B",
-    "selectedColor": "#EA580C",
-    "backgroundColor": "#FFFFFF",
+    "color": "#8A99AF",
+    "selectedColor": "#FF7A1A",
+    "backgroundColor": "#0C121C",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/index/index",
         "text": "比赛",
-        "iconPath": "assets/icons/match.png",
-        "selectedIconPath": "assets/icons/match-active.png"
+        "iconPath": "assets/icons/dark/match.png",
+        "selectedIconPath": "assets/icons/dark/match-active.png"
       },
       {
         "pagePath": "pages/schedule/schedule",
         "text": "赛程",
-        "iconPath": "assets/icons/schedule.png",
-        "selectedIconPath": "assets/icons/schedule-active.png"
+        "iconPath": "assets/icons/dark/schedule.png",
+        "selectedIconPath": "assets/icons/dark/schedule-active.png"
       },
       {
         "pagePath": "pages/leaderboard/leaderboard",
         "text": "球员榜",
-        "iconPath": "assets/icons/rank.png",
-        "selectedIconPath": "assets/icons/rank-active.png"
+        "iconPath": "assets/icons/dark/rank.png",
+        "selectedIconPath": "assets/icons/dark/rank-active.png"
       },
       {
         "pagePath": "pages/roster/roster",
         "text": "球队库",
-        "iconPath": "assets/icons/team.png",
-        "selectedIconPath": "assets/icons/team-active.png"
+        "iconPath": "assets/icons/dark/team.png",
+        "selectedIconPath": "assets/icons/dark/team-active.png"
       }
     ]
   },

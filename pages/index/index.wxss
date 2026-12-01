@@ -1,20 +1,27 @@
 .hero {
-  background: linear-gradient(160deg, #0F172A 0%, #1E293B 100%);
+  background: var(--hero-bg);
   padding: 28rpx 28rpx 34rpx;
-  color: #FFFFFF;
-  border-bottom-left-radius: 32rpx;
-  border-bottom-right-radius: 32rpx;
+  color: var(--text-primary);
+  border-bottom-left-radius: var(--radius-card);
+  border-bottom-right-radius: var(--radius-card);
+}
+
+.hero-top {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14rpx;
 }
 
 .hero-title {
-  font-size: 38rpx;
+  font-size: 34rpx;
   font-weight: 700;
-  letter-spacing: 1rpx;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .hero-sub {
   font-size: 24rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-top: 6rpx;
 }
 
@@ -22,38 +29,41 @@
   font-size: 22rpx;
   font-weight: 700;
   padding: 8rpx 18rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .badge-admin {
-  background: rgba(249, 115, 22, 0.22);
-  color: #FDBA74;
-  border: 1rpx solid rgba(251, 146, 60, 0.55);
+  background: var(--brand-soft-bg);
+  color: var(--brand-fg);
+  border: 1rpx solid var(--brand-soft-border);
 }
 
 .badge-viewer {
-  background: rgba(148, 163, 184, 0.18);
-  color: #E2E8F0;
-  border: 1rpx solid rgba(203, 213, 225, 0.35);
+  background: var(--brand-soft-bg);
+  color: var(--brand-fg);
+  border: 1rpx solid var(--brand-soft-border);
 }
 
 .viewer-tip {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1rpx solid rgba(255, 255, 255, 0.14);
-  border-radius: 14rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border);
+  border-radius: var(--radius-sm);
   padding: 16rpx 20rpx;
+  color: var(--text-secondary);
 }
 
 .vt-text {
   font-size: 22rpx;
-  color: #CBD5E1;
+  color: var(--text-tertiary);
 }
 
 .vt-link {
   font-size: 23rpx;
   font-weight: 700;
-  color: #FB923C;
+  color: var(--brand-fg);
   margin-left: 12rpx;
   flex-shrink: 0;
 }
@@ -62,10 +72,11 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 18rpx;
+  background: var(--hero-stats-bg);
+  border-radius: var(--radius-sm);
   padding: 20rpx 12rpx;
   margin: 24rpx 0;
+  box-shadow: var(--shadow-card);
 }
 
 .stat-pill {
@@ -78,19 +89,19 @@
 .stat-num {
   font-size: 36rpx;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--text-primary);
 }
 
 .stat-label {
   font-size: 22rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-top: 4rpx;
 }
 
 .stat-divider {
   width: 2rpx;
   height: 44rpx;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border-strong);
 }
 
 .hero-cta {
@@ -98,46 +109,51 @@
 }
 
 .next-sch-card {
-  background: linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 100%);
-  border: 1rpx solid #FED7AA;
+  background: var(--bg-card-grad);
+  border: 1rpx solid var(--brand-soft-border);
   padding: 20rpx 22rpx;
 }
 
 .nsc-top {
   margin-bottom: 10rpx;
+  flex-wrap: wrap;
+  gap: 10rpx;
 }
 
 .nsc-badge {
   font-size: 22rpx;
   font-weight: 700;
-  color: #C2410C;
+  color: var(--brand-fg);
 }
 
 .nsc-pending {
-  color: #475569;
+  color: var(--pending-fg);
+  background: var(--pending-bg);
+  padding: 4rpx 10rpx;
+  border-radius: var(--radius-tag);
 }
 
 .nsc-more {
   font-size: 22rpx;
-  color: #EA580C;
+  color: var(--brand-fg);
   font-weight: 600;
 }
 
 .nsc-teams {
   font-size: 29rpx;
   font-weight: 800;
-  color: #0F172A;
+  color: var(--text-primary);
 }
 
 .nsc-vs {
   font-size: 23rpx;
-  color: #EA580C;
+  color: var(--brand-fg);
   margin: 0 8rpx;
 }
 
 .nsc-meta {
   font-size: 22rpx;
-  color: #64748B;
+  color: var(--text-tertiary);
   margin-top: 6rpx;
 }
 
@@ -149,16 +165,16 @@
 
 .filter-tab {
   padding: 12rpx 24rpx;
-  border-radius: 999rpx;
-  background: #FFFFFF;
-  color: #64748B;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
   font-size: 25rpx;
   font-weight: 500;
 }
 
 .filter-tab.active {
-  background: #0F172A;
-  color: #FFFFFF;
+  background: var(--text-primary);
+  color: var(--text-inverse);
   font-weight: 600;
 }
 
@@ -172,19 +188,19 @@
 
 .match-date {
   font-size: 23rpx;
-  color: #64748B;
+  color: var(--text-tertiary);
   margin-left: 14rpx;
 }
 
 .delete-btn {
   font-size: 23rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   padding: 6rpx 12rpx;
 }
 
 .match-title {
   font-size: 26rpx;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 500;
   margin-bottom: 14rpx;
 }
@@ -200,6 +216,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .team-col-right {
@@ -209,12 +226,13 @@
 .team-name {
   font-size: 30rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--text-primary);
+  word-break: break-all;
 }
 
 .team-tag {
   font-size: 20rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-top: 4rpx;
 }
 
@@ -228,37 +246,38 @@
 .score-num {
   font-size: 48rpx;
   font-weight: 800;
-  color: #334155;
+  color: var(--text-primary);
   min-width: 68rpx;
   text-align: center;
 }
 
 .score-num.win {
-  color: #EA580C;
+  color: var(--brand-fg);
 }
 
 .score-colon {
   font-size: 34rpx;
   font-weight: 700;
-  color: #CBD5E1;
+  color: var(--text-tertiary);
   margin: 0 8rpx;
 }
 
 .quarter-strip {
   font-size: 22rpx;
-  color: #64748B;
-  background: #F8FAFC;
+  color: var(--text-tertiary);
+  background: var(--bg-inset);
   padding: 10rpx 16rpx;
-  border-radius: 10rpx;
+  border-radius: var(--radius-sm);
   margin-top: 8rpx;
 }
 
 .mvp-bar {
   margin-top: 14rpx;
   padding: 12rpx 16rpx;
-  background: #FFFBEB;
-  border: 1rpx solid #FDE68A;
-  border-radius: 12rpx;
+  background: var(--mvp-strip-bg);
+  border: 1rpx solid var(--brand-soft-border);
+  border-radius: var(--radius-sm);
+  color: var(--mvp-strip-fg);
 }
 
 .mvp-info {
@@ -269,34 +288,34 @@
 .mvp-name {
   font-size: 25rpx;
   font-weight: 700;
-  color: #92400E;
+  color: var(--mvp-strip-fg);
 }
 
 .mvp-line {
   font-size: 23rpx;
-  color: #B45309;
+  color: var(--mvp-strip-fg);
 }
 
 .match-footer {
   margin-top: 16rpx;
   padding-top: 14rpx;
-  border-top: 1rpx solid #F1F5F9;
+  border-top: 1rpx solid var(--border);
 }
 
 .muted-small {
   font-size: 23rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
 }
 
 .link-secondary {
   font-size: 25rpx;
-  color: #475569;
+  color: var(--text-secondary);
   font-weight: 500;
   margin-right: 24rpx;
 }
 
 .link-primary {
   font-size: 26rpx;
-  color: #EA580C;
+  color: var(--brand-fg);
   font-weight: 600;
 }

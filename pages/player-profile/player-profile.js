@@ -1,3 +1,4 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 const auth = require('../../utils/auth');
@@ -5,7 +6,12 @@ const auth = require('../../utils/auth');
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 Page({
+  onToggleTheme() {
+    theme.togglePageTheme(this, {});
+  },
+
   data: {
+    theme: 'theme-v1',
     teamId: '',
     playerId: '',
     fallbackName: '',
@@ -29,6 +35,7 @@ Page({
   },
 
   onLoad(options) {
+    theme.syncPageTheme(this, {});
     this.setData({
       teamId: options.teamId || '',
       playerId: options.playerId || '',
@@ -39,6 +46,7 @@ Page({
   },
 
   onShow() {
+    theme.syncPageTheme(this, {});
     this.loadProfile();
   },
 
@@ -88,9 +96,7 @@ Page({
       career
     });
 
-    wx.setNavigationBarTitle({
-      title: `${player.name} · 个人主页`
-    });
+    theme.setNavigationBarTitle(`${player.name} · 个人主页`);
   },
 
   onSwitchStatMode(e) {

@@ -1,7 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="detail-page" wx:if="{{match && computed}}">
   <!-- 顶部比分与节次得分表 -->
   <view class="hero-board">
-    <view class="flex-between hero-meta">
+    <view class="flex-between hero-meta theme-safe-row">
       <text class="meta-title">{{match.title}}</text>
       <text class="meta-date">{{match.date}}</text>
     </view>
@@ -192,4 +194,7 @@
       {{match.status === 'live' ? '返回继续记分' : '重新打开修改'}}
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

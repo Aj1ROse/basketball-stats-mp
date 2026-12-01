@@ -1,16 +1,19 @@
 .role-card {
   padding: 22rpx 24rpx;
+  background: var(--dark-card-bg);
+  color: var(--on-dark);
+  border: 1rpx solid var(--dark-border);
 }
 
 .role-admin {
-  background: linear-gradient(135deg, #0F172A, #1E293B);
-  color: #FFFFFF;
+  background: var(--dark-card-bg);
+  color: var(--on-dark);
 }
 
 .role-viewer {
-  background: linear-gradient(135deg, #EFF6FF, #FFFFFF);
-  border: 1rpx solid #BFDBFE;
-  color: #0F172A;
+  background: var(--dark-card-bg);
+  border: 1rpx solid var(--dark-border);
+  color: var(--on-dark);
 }
 
 .rc-title {
@@ -21,7 +24,8 @@
 .rc-desc {
   font-size: 22rpx;
   margin-top: 6rpx;
-  opacity: 0.8;
+  opacity: 1;
+  color: var(--on-dark-secondary);
 }
 
 .rc-actions {
@@ -34,36 +38,36 @@
   flex: 1;
   text-align: center;
   padding: 14rpx 20rpx;
-  border-radius: 12rpx;
+  border-radius: var(--radius-sm);
   font-size: 25rpx;
   font-weight: 700;
-  background: #EA580C;
-  color: #FFFFFF;
+  background: var(--dark-subtle);
+  color: var(--on-dark);
 }
 
 .role-admin .rc-btn-main {
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
+  background: var(--dark-subtle);
+  color: var(--on-dark);
 }
 
 .rc-btn-sub {
   padding: 14rpx 22rpx;
-  border-radius: 12rpx;
+  border-radius: var(--radius-sm);
   font-size: 24rpx;
   font-weight: 600;
-  background: rgba(249, 115, 22, 0.22);
-  color: #FDBA74;
+  background: var(--dark-brand-bg);
+  color: var(--on-dark-brand);
 }
 
 .sec-title {
   font-size: 30rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--text-primary);
 }
 
 .sec-desc {
   font-size: 23rpx;
-  color: #64748B;
+  color: var(--text-tertiary);
   margin-top: 6rpx;
   margin-bottom: 18rpx;
 }
@@ -76,20 +80,22 @@
 .team-input {
   flex: 1;
   height: 76rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 12rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 20rpx;
   font-size: 27rpx;
+
+  color: var(--text-primary);
 }
 
 .create-btn {
   height: 76rpx;
   line-height: 76rpx;
   padding: 0 28rpx;
-  background: #EA580C;
-  color: #FFFFFF;
-  border-radius: 12rpx;
+  background: var(--brand);
+  color: var(--on-brand);
+  border-radius: var(--radius-sm);
   font-size: 26rpx;
   font-weight: 700;
 }
@@ -113,7 +119,7 @@
 .tc-logo {
   width: 84rpx;
   height: 84rpx;
-  border-radius: 16rpx;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
@@ -121,8 +127,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #FFF7ED;
-  color: #9A3412;
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
   font-size: 32rpx;
   font-weight: 700;
 }
@@ -141,15 +147,16 @@
 
 .tc-toggle {
   font-size: 23rpx;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .tc-chevron {
   width: 12rpx;
   height: 12rpx;
-  border-bottom: 3rpx solid #64748B;
-  border-right: 3rpx solid #64748B;
+  border-bottom: 3rpx solid var(--text-tertiary);
+  border-right: 3rpx solid var(--text-tertiary);
   transform: rotate(45deg) translateY(-3rpx);
+  transition: transform .18s ease;
 }
 
 .tc-chevron.is-expanded {
@@ -168,39 +175,40 @@
 }
 
 .tc-edit {
-  color: #C2410C;
+  color: var(--brand-fg);
 }
 
 .tc-body {
   margin-top: 16rpx;
   padding-top: 12rpx;
-  border-bottom: 1rpx solid #F1F5F9;
-  border-top: 1rpx solid #F1F5F9;
+  border-bottom: 1rpx solid var(--border);
+  border-top: 1rpx solid var(--border);
+  animation: team-reveal .18s ease-out;
 }
 
 .tc-name {
   font-size: 30rpx;
   font-weight: 700;
-  color: #0F172A;
+  color: var(--text-primary);
   word-break: break-all;
 }
 
 .tc-count {
   font-size: 22rpx;
-  color: #9A3412;
-  background: #FFF7ED;
+  color: var(--brand-fg);
+  background: var(--bg-subtle);
   padding: 2rpx 12rpx;
-  border-radius: 999rpx;
+  border-radius: var(--radius-pill);
   font-weight: 600;
 }
 
 .tc-del {
-  color: #B91C1C;
+  color: var(--neg-fg);
 }
 
 .roster-item {
   padding: 14rpx 6rpx;
-  border-bottom: 1rpx solid #F8FAFC;
+  border-bottom: 1rpx solid var(--border);
 }
 
 .ri-main {
@@ -214,13 +222,13 @@
 
 .ri-sub {
   font-size: 21rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   margin-top: 2rpx;
 }
 
 .ri-profile {
   font-size: 23rpx;
-  color: #EA580C;
+  color: var(--brand-fg);
   font-weight: 600;
   margin-right: 18rpx;
 }
@@ -229,34 +237,34 @@
   width: 68rpx;
   font-size: 25rpx;
   font-weight: 800;
-  color: #EA580C;
+  color: var(--brand-fg);
 }
 
 .ri-name {
   font-size: 27rpx;
   font-weight: 600;
-  color: #1E293B;
+  color: var(--text-primary);
 }
 
 .ri-pos {
   font-size: 20rpx;
-  color: #475569;
-  background: #F1F5F9;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
   padding: 2rpx 10rpx;
-  border-radius: 6rpx;
+  border-radius: var(--radius-sm);
   margin-left: 12rpx;
   font-weight: 600;
 }
 
 .ri-del {
   font-size: 23rpx;
-  color: #DC2626;
+  color: var(--neg-fg);
   padding: 4rpx 10rpx;
 }
 
 .empty-inline {
   font-size: 24rpx;
-  color: #94A3B8;
+  color: var(--text-tertiary);
   padding: 14rpx 0;
 }
 
@@ -266,47 +274,52 @@
   gap: 10rpx;
   margin-top: 16rpx;
   padding-top: 14rpx;
-  border-top: 1rpx dashed #E2E8F0;
+  border-top: 1rpx dashed var(--border);
 }
 
 .ap-num {
   width: 100rpx;
   height: 68rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 10rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   text-align: center;
   font-size: 25rpx;
+
+  color: var(--text-primary);
 }
 
 .ap-name {
   flex: 1;
   height: 68rpx;
-  background: #F8FAFC;
-  border: 1rpx solid #E2E8F0;
-  border-radius: 10rpx;
+  background: var(--bg-subtle);
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 14rpx;
   font-size: 25rpx;
+
+  color: var(--text-primary);
 }
 
 .ap-pos {
   height: 68rpx;
   line-height: 68rpx;
   padding: 0 14rpx;
-  background: #F1F5F9;
-  border-radius: 10rpx;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
   font-size: 23rpx;
   font-weight: 600;
-  color: #334155;
+
+  color: var(--text-primary);
 }
 
 .ap-btn {
   height: 68rpx;
   line-height: 68rpx;
   padding: 0 22rpx;
-  background: #0F172A;
-  color: #FFFFFF;
-  border-radius: 10rpx;
+  background: var(--brand);
+  color: var(--on-brand);
+  border-radius: var(--radius-sm);
   font-size: 24rpx;
   font-weight: 600;
 }
@@ -321,14 +334,14 @@
 }
 
 .btn-danger-ghost {
-  background: #FEF2F2;
-  color: #DC2626;
+  background: var(--neg-bg);
+  color: var(--neg-fg);
   font-weight: 600;
-  border-radius: 14rpx;
+  border-radius: var(--radius-sm);
   text-align: center;
   padding: 16rpx 24rpx;
   font-size: 26rpx;
-  border: 1rpx solid #FECACA;
+  border: 1rpx solid var(--neg-border);
 }
 
 .team-modal-mask {
@@ -338,7 +351,7 @@
   bottom: 0;
   left: 0;
   z-index: 100;
-  background: rgba(15, 23, 42, 0.5);
+  background: var(--mask);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -349,9 +362,10 @@
   width: 100%;
   max-height: 85vh;
   overflow-y: auto;
-  background: #FFFFFF;
-  border-radius: 24rpx;
+  background: var(--bg-card);
+  border-radius: var(--radius-card);
   padding: 32rpx;
+  color: var(--text-primary);
 }
 
 .team-edit-logo-row {
@@ -365,7 +379,7 @@
   width: 128rpx;
   height: 128rpx;
   flex-shrink: 0;
-  border-radius: 20rpx;
+  border-radius: var(--radius-sm);
   font-size: 24rpx;
 }
 
@@ -382,14 +396,14 @@
   line-height: 1.5;
   white-space: normal;
   font-size: 24rpx;
-  background: #F1F5F9;
-  color: #334155;
+  background: var(--brand-soft-bg);
+  color: var(--brand-fg);
 }
 
 .team-image-clear {
   margin-top: 10rpx;
-  background: #FFFFFF;
-  color: #B91C1C;
+  background: var(--neg-bg);
+  color: var(--neg-fg);
 }
 
 .team-edit-label {
@@ -402,25 +416,27 @@
 .team-edit-input {
   height: 88rpx;
   width: 100%;
-  border: 1rpx solid #CBD5E1;
-  border-radius: 12rpx;
+  border: 1rpx solid var(--border-input);
+  border-radius: var(--radius-sm);
   padding: 0 20rpx;
   font-size: 28rpx;
-  background: #F8FAFC;
+  background: var(--bg-subtle);
+
+  color: var(--text-primary);
 }
 
 .team-edit-hint,
 .team-edit-warning {
   font-size: 24rpx;
-  color: #475569;
+  color: var(--text-secondary);
   margin-top: 12rpx;
 }
 
 .team-edit-warning {
-  color: #9A3412;
-  background: #FFF7ED;
+  color: var(--brand-fg);
+  background: var(--brand-soft-bg);
   padding: 14rpx;
-  border-radius: 12rpx;
+  border-radius: var(--radius-sm);
 }
 
 .team-modal-actions {
@@ -436,21 +452,26 @@
   line-height: 1.5;
   padding: 20rpx 16rpx;
   font-size: 28rpx;
-  border-radius: 14rpx;
+  border-radius: var(--radius-sm);
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .team-cancel {
-  background: #F1F5F9;
-  color: #334155;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
 }
 
 .team-save {
-  background: #EA580C;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 .team-save[disabled],
 .team-image-button[disabled] {
-  background: #E2E8F0;
-  color: #64748B;
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
 }
+
+@keyframes team-reveal { from { opacity: .65; transform: translateY(-4rpx); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .tc-body { animation: none; } .tc-chevron { transition: none; } }

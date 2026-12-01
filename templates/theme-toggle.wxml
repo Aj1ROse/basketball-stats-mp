@@ -1,0 +1,9 @@
+<!-- 原生模板共享热区和读屏语义；事件由页面处理，不依赖角色权限。 -->
+<template name="theme-toggle">
+  <view class="theme-toggle" bindtap="onToggleTheme" aria-role="button"
+    aria-label="{{theme === 'theme-v1' ? '当前暗黑模式，点击切换为亮白模式' : '当前亮白模式，点击切换为暗黑模式'}}">
+    <view class="theme-toggle__surface">
+      <view class="theme-toggle__icon"></view>
+    </view>
+  </view>
+</template>

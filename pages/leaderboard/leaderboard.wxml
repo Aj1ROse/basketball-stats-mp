@@ -1,7 +1,9 @@
+<import src="../../templates/theme-toggle.wxml" />
+<view class="app-root {{theme}}">
 <view class="lb-page">
   <!-- 顶部深色控制台 -->
   <view class="lb-header">
-    <view class="flex-between">
+    <view class="flex-between theme-safe-row header-top">
       <view>
         <view class="lb-title">球员排行榜</view>
         <view class="lb-sub">基于本地 {{matchCount}} 场比赛自动汇总</view>
@@ -146,4 +148,7 @@
       </scroll-view>
     </view>
   </view>
+</view>
+
+  <template is="theme-toggle" data="{{theme: theme}}" />
 </view>

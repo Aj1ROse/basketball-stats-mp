@@ -1,9 +1,19 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 const auth = require('../../utils/auth');
 
 Page({
+  onLoad() {
+    theme.syncPageTheme(this, { tabBar: true });
+  },
+
+  onToggleTheme() {
+    theme.togglePageTheme(this, { tabBar: true });
+  },
+
   data: {
+    theme: 'theme-v1',
     isAdmin: false,
     filter: 'upcoming', // 'upcoming' | 'all' | 'started'
     counts: {
@@ -30,6 +40,7 @@ Page({
   },
 
   onShow() {
+    theme.syncPageTheme(this, { tabBar: true });
     this.setData({ isAdmin: auth.isAdmin() });
     this.loadSchedules();
   },
@@ -232,7 +243,7 @@ Page({
     wx.showModal({
       title: '删除赛程',
       content: `确定删除「${title}」的赛程安排吗？`,
-      confirmColor: '#DC2626',
+      confirmColor: theme.dialogColor(true),
       success: (res) => {
         if (res.confirm) {
           storage.deleteSchedule(id);

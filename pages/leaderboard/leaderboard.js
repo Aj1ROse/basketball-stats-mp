@@ -1,8 +1,18 @@
+const theme = require('../../utils/theme');
 const storage = require('../../utils/storage');
 const stats = require('../../utils/stats');
 
 Page({
+  onLoad() {
+    theme.syncPageTheme(this, { tabBar: true });
+  },
+
+  onToggleTheme() {
+    theme.togglePageTheme(this, { tabBar: true });
+  },
+
   data: {
+    theme: 'theme-v1',
     metrics: stats.LEADERBOARD_METRICS,
     activeMetric: 'pts',
     mode: 'avg', // 'avg' | 'total'
@@ -14,6 +24,7 @@ Page({
   },
 
   onShow() {
+    theme.syncPageTheme(this, { tabBar: true });
     this.refreshBoard();
   },
 
