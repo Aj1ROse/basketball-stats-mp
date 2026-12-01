@@ -1,0 +1,691 @@
+const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4', 'OT'];
+
+const EVENT_TYPES = [
+  { key: '2pm', label: '2分中', short: '+2', group: 'shot', tone: 'make', points: 2 },
+  { key: '2pa_miss', label: '2分不中', short: '2失', group: 'shot', tone: 'miss', points: 0 },
+  { key: '3pm', label: '3分中', short: '+3', group: 'shot', tone: 'make', points: 3 },
+  { key: '3pa_miss', label: '3分不中', short: '3失', group: 'shot', tone: 'miss', points: 0 },
+  { key: 'ftm', label: '罚球中', short: '+1', group: 'shot', tone: 'make', points: 1 },
+  { key: 'fta_miss', label: '罚球不中', short: '罚失', group: 'shot', tone: 'miss', points: 0 },
+  { key: 'oreb', label: '前场板', short: '前板', group: 'other', tone: 'pos', points: 0 },
+  { key: 'dreb', label: '后场板', short: '后板', group: 'other', tone: 'pos', points: 0 },
+  { key: 'ast', label: '助攻', short: '助攻', group: 'other', tone: 'pos', points: 0 },
+  { key: 'stl', label: '抢断', short: '抢断', group: 'other', tone: 'pos', points: 0 },
+  { key: 'blk', label: '盖帽', short: '盖帽', group: 'other', tone: 'pos', points: 0 },
+  { key: 'tov', label: '失误', short: '失误', group: 'other', tone: 'neg', points: 0 },
+  { key: 'pf', label: '犯规', short: '犯规', group: 'other', tone: 'neg', points: 0 }
+];
+
+const EVENT_MAP = EVENT_TYPES.reduce((acc, item) => {
+  acc[item.key] = item;
+  return acc;
+}, Object.create(null));
+
+function createEmptyStatLine() {
+  return {
+    pts: 0,
+    twoPm: 0,
+    twoPa: 0,
+    tpm: 0,
+    tpa: 0,
+    fgm: 0,
+    fga: 0,
+    ftm: 0,
+    fta: 0,
+    oreb: 0,
+    dreb: 0,
+    reb: 0,
+    ast: 0,
+    stl: 0,
+    blk: 0,
+    tov: 0,
+    pf: 0,
+    eff: 0,
+    fgPct: 0,
+    tpPct: 0,
+    ftPct: 0,
+    fgPctText: '-',
+    tpPctText: '-',
+    ftPctText: '-'
+  };
+}
+
+function formatPct(made, attempts) {
+  if (!attempts || attempts <= 0) {
+    return { value: 0, text: '-' };
+  }
+  const pct = Number(((made / attempts) * 100).toFixed(1));
+  return { value: pct, text: `${pct}%` };
+}
+
+function finalizeStatLine(s) {
+  s.fgm = s.twoPm + s.tpm;
+  s.fga = s.twoPa + s.tpa;
+  s.pts = s.twoPm * 2 + s.tpm * 3 + s.ftm;
+  s.reb = s.oreb + s.dreb;
+
+  const fgMiss = s.fga - s.fgm;
+  const ftMiss = s.fta - s.ftm;
+  // NBA/FIBA standard Efficiency (EFF)
+  s.eff = s.pts + s.reb + s.ast + s.stl + s.blk - fgMiss - ftMiss - s.tov;
+
+  const fg = formatPct(s.fgm, s.fga);
+  const tp = formatPct(s.tpm, s.tpa);
+  const ft = formatPct(s.ftm, s.fta);
+
+  s.fgPct = fg.value;
+  s.fgPctText = fg.text;
+  s.tpPct = tp.value;
+  s.tpPctText = tp.text;
+  s.ftPct = ft.value;
+  s.ftPctText = ft.text;
+  return s;
+}
+
+function applyEventToStatLine(stat, type) {
+  switch (type) {
+    case '2pm':
+      stat.twoPm += 1;
+      stat.twoPa += 1;
+      break;
+    case '2pa_miss':
+      stat.twoPa += 1;
+      break;
+    case '3pm':
+      stat.tpm += 1;
+      stat.tpa += 1;
+      break;
+    case '3pa_miss':
+      stat.tpa += 1;
+      break;
+    case 'ftm':
+      stat.ftm += 1;
+      stat.fta += 1;
+      break;
+    case 'fta_miss':
+      stat.fta += 1;
+      break;
+    case 'oreb':
+      stat.oreb += 1;
+      break;
+    case 'dreb':
+      stat.dreb += 1;
+      break;
+    case 'ast':
+      stat.ast += 1;
+      break;
+    case 'stl':
+      stat.stl += 1;
+      break;
+    case 'blk':
+      stat.blk += 1;
+      break;
+    case 'tov':
+      stat.tov += 1;
+      break;
+    case 'pf':
+      stat.pf += 1;
+      break;
+    default:
+      break;
+  }
+}
+
+function pickTopMvp(candidates) {
+  if (!candidates || candidates.length === 0) return null;
+  const sorted = [...candidates].sort((a, b) => {
+    if (b.eff !== a.eff) return b.eff - a.eff;
+    if (b.pts !== a.pts) return b.pts - a.pts;
+    if (b.reb !== a.reb) return b.reb - a.reb;
+    if (b.ast !== a.ast) return b.ast - a.ast;
+    return 0;
+  });
+  return sorted[0];
+}
+
+function formatClockTime(timestamp) {
+  if (!timestamp) return '';
+  const d = new Date(timestamp);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function computeMatchStats(match) {
+  const homeTeamStats = createEmptyStatLine();
+  const awayTeamStats = createEmptyStatLine();
+
+  const quarterScores = {};
+  const quarterFouls = {};
+  QUARTERS.forEach((q) => {
+    quarterScores[q] = { home: 0, away: 0 };
+    quarterFouls[q] = { home: 0, away: 0 };
+  });
+
+  const playerMap = Object.create(null);
+  const homePlayers = (match.homeTeam.players || []).map((p) => {
+    const obj = {
+      ...p,
+      teamSide: 'home',
+      teamName: match.homeTeam.name,
+      ...createEmptyStatLine()
+    };
+    playerMap[p.id] = obj;
+    return obj;
+  });
+
+  const awayPlayers = (match.awayTeam.players || []).map((p) => {
+    const obj = {
+      ...p,
+      teamSide: 'away',
+      teamName: match.awayTeam.name,
+      ...createEmptyStatLine()
+    };
+    playerMap[p.id] = obj;
+    return obj;
+  });
+
+  const events = Array.isArray(match.events) ? match.events : [];
+  let hasOt = match.currentQuarter === 'OT';
+
+  const enrichedEvents = [];
+  const activePlayerIds = new Set();
+
+  events.forEach((ev) => {
+    if (!ev || typeof ev !== 'object') return;
+    if (typeof ev.type !== 'string' || typeof ev.playerId !== 'string' || !ev.playerId) return;
+    const meta = EVENT_MAP[ev.type];
+    if (!meta) return;
+
+    const pStat = playerMap[ev.playerId];
+    // Only roster-backed events count; the player's team is authoritative.
+    if (!pStat) return;
+    const teamSide = pStat.teamSide;
+    activePlayerIds.add(pStat.id);
+
+    const q = QUARTERS.includes(ev.quarter) ? ev.quarter : 'Q1';
+    if (q === 'OT') hasOt = true;
+
+    const teamStat = teamSide === 'home' ? homeTeamStats : awayTeamStats;
+
+    applyEventToStatLine(pStat, ev.type);
+    applyEventToStatLine(teamStat, ev.type);
+
+    if (meta.points > 0) {
+      quarterScores[q][teamSide] += meta.points;
+    }
+    if (ev.type === 'pf') {
+      quarterFouls[q][teamSide] += 1;
+    }
+
+    enrichedEvents.push({
+      ...ev,
+      quarter: q,
+      teamSide,
+      teamName: teamSide === 'home' ? match.homeTeam.name : match.awayTeam.name,
+      playerName: pStat.name,
+      playerNumber: pStat.number,
+      label: meta.label,
+      short: meta.short,
+      tone: meta.tone,
+      points: meta.points,
+      timeText: formatClockTime(ev.timestamp)
+    });
+  });
+
+  homePlayers.forEach(finalizeStatLine);
+  awayPlayers.forEach(finalizeStatLine);
+  finalizeStatLine(homeTeamStats);
+  finalizeStatLine(awayTeamStats);
+
+  const sortPlayers = (arr) =>
+    [...arr].sort((a, b) => {
+      if (b.pts !== a.pts) return b.pts - a.pts;
+      if (b.eff !== a.eff) return b.eff - a.eff;
+      return Number(a.number || 999) - Number(b.number || 999);
+    });
+
+  const sortedHomePlayers = sortPlayers(homePlayers);
+  const sortedAwayPlayers = sortPlayers(awayPlayers);
+  const allPlayers = [...sortedHomePlayers, ...sortedAwayPlayers];
+
+  const winnerSide =
+    homeTeamStats.pts > awayTeamStats.pts
+      ? 'home'
+      : awayTeamStats.pts > homeTeamStats.pts
+        ? 'away'
+        : 'tie';
+
+  const mvpCandidates =
+    winnerSide === 'home'
+      ? sortedHomePlayers
+      : winnerSide === 'away'
+        ? sortedAwayPlayers
+        : allPlayers;
+
+  const winnerMvp = pickTopMvp(mvpCandidates.filter((p) => activePlayerIds.has(p.id)));
+  const overallMvp = pickTopMvp(allPlayers.filter((p) => activePlayerIds.has(p.id)));
+
+  const activeQuarters = hasOt ? QUARTERS : QUARTERS.slice(0, 4);
+  const quarterList = activeQuarters.map((q) => ({
+    quarter: q,
+    home: quarterScores[q].home,
+    away: quarterScores[q].away
+  }));
+
+  return {
+    homeScore: homeTeamStats.pts,
+    awayScore: awayTeamStats.pts,
+    winnerSide,
+    homeTeamStats,
+    awayTeamStats,
+    homePlayers: sortedHomePlayers,
+    awayPlayers: sortedAwayPlayers,
+    allPlayers,
+    playerMap,
+    quarterScores,
+    quarterFouls,
+    quarterList,
+    mvp: winnerMvp,
+    overallMvp,
+    recentEvents: enrichedEvents.reverse(),
+    totalEvents: events.length
+  };
+}
+
+const LEADERBOARD_METRICS = [
+  { key: 'pts', label: '得分', unit: '分', isPct: false },
+  { key: 'eff', label: '效率(EFF)', unit: '', isPct: false },
+  { key: 'reb', label: '篮板', unit: '板', isPct: false },
+  { key: 'ast', label: '助攻', unit: '助', isPct: false },
+  { key: 'fgPct', label: '投篮%', unit: '%', isPct: true, minAttemptsKey: 'fga', minAttempts: 5, attemptName: '投篮出手' },
+  { key: 'tpPct', label: '三分%', unit: '%', isPct: true, minAttemptsKey: 'tpa', minAttempts: 3, attemptName: '三分出手' },
+  { key: 'ftPct', label: '罚球%', unit: '%', isPct: true, minAttemptsKey: 'fta', minAttempts: 3, attemptName: '罚球出手' },
+  { key: 'stl', label: '抢断', unit: '断', isPct: false },
+  { key: 'blk', label: '盖帽', unit: '帽', isPct: false }
+];
+
+function computeLeaderboard(matches, options = {}) {
+  const metricKey = options.metric || 'pts';
+  const mode = options.mode || 'avg'; // 'avg' | 'total'
+  const metricMeta = LEADERBOARD_METRICS.find((m) => m.key === metricKey) || LEADERBOARD_METRICS[0];
+
+  const aggMap = {};
+
+  (matches || []).forEach((match) => {
+    const computed = computeMatchStats(match);
+    computed.allPlayers.forEach((p) => {
+      const key = p.rosterPlayerId
+        ? `roster::${p.rosterPlayerId}`
+        : `adhoc::${(p.teamName || '').trim()}::${(p.name || '').trim()}`;
+
+      if (!aggMap[key]) {
+        aggMap[key] = {
+          key,
+          name: p.name,
+          number: p.number,
+          teamName: p.teamName,
+          gp: 0,
+          ...createEmptyStatLine(),
+          gameLogs: []
+        };
+      }
+
+      const rec = aggMap[key];
+      rec.gp += 1;
+      rec.name = p.name;
+      rec.number = p.number;
+      rec.teamName = p.teamName;
+
+      rec.twoPm += p.twoPm;
+      rec.twoPa += p.twoPa;
+      rec.tpm += p.tpm;
+      rec.tpa += p.tpa;
+      rec.ftm += p.ftm;
+      rec.fta += p.fta;
+      rec.oreb += p.oreb;
+      rec.dreb += p.dreb;
+      rec.ast += p.ast;
+      rec.stl += p.stl;
+      rec.blk += p.blk;
+      rec.tov += p.tov;
+      rec.pf += p.pf;
+
+      rec.gameLogs.push({
+        matchId: match.id,
+        date: match.date,
+        opponent: p.teamSide === 'home' ? match.awayTeam.name : match.homeTeam.name,
+        scoreText: `${computed.homeScore}:${computed.awayScore}`,
+        pts: p.pts,
+        reb: p.reb,
+        oreb: p.oreb,
+        dreb: p.dreb,
+        ast: p.ast,
+        stl: p.stl,
+        blk: p.blk,
+        tov: p.tov,
+        pf: p.pf,
+        eff: p.eff,
+        fgText: `${p.fgm}/${p.fga}`,
+        tpText: `${p.tpm}/${p.tpa}`,
+        ftText: `${p.ftm}/${p.fta}`
+      });
+    });
+  });
+
+  const allPlayers = Object.values(aggMap).map((rec) => {
+    finalizeStatLine(rec);
+    const gp = rec.gp || 1;
+    rec.avgPts = Number((rec.pts / gp).toFixed(1));
+    rec.avgReb = Number((rec.reb / gp).toFixed(1));
+    rec.avgOreb = Number((rec.oreb / gp).toFixed(1));
+    rec.avgDreb = Number((rec.dreb / gp).toFixed(1));
+    rec.avgAst = Number((rec.ast / gp).toFixed(1));
+    rec.avgStl = Number((rec.stl / gp).toFixed(1));
+    rec.avgBlk = Number((rec.blk / gp).toFixed(1));
+    rec.avgTov = Number((rec.tov / gp).toFixed(1));
+    rec.avgPf = Number((rec.pf / gp).toFixed(1));
+    rec.avgEff = Number((rec.eff / gp).toFixed(1));
+    return rec;
+  });
+
+  const getSortValue = (rec) => {
+    if (metricMeta.isPct) {
+      return rec[metricKey];
+    }
+    if (mode === 'total') {
+      return rec[metricKey];
+    }
+    const avgKeyMap = {
+      pts: 'avgPts',
+      eff: 'avgEff',
+      reb: 'avgReb',
+      ast: 'avgAst',
+      stl: 'avgStl',
+      blk: 'avgBlk'
+    };
+    return rec[avgKeyMap[metricKey] || 'avgPts'];
+  };
+
+  let filtered = allPlayers;
+  let thresholdNote = '';
+
+  if (metricMeta.isPct) {
+    filtered = allPlayers.filter((rec) => rec[metricMeta.minAttemptsKey] >= metricMeta.minAttempts);
+    thresholdNote = `上榜门槛：累计${metricMeta.attemptName} ≥ ${metricMeta.minAttempts} 次`;
+  }
+
+  const ranked = filtered
+    .sort((a, b) => {
+      const diff = getSortValue(b) - getSortValue(a);
+      if (diff !== 0) return diff;
+      if (b.eff !== a.eff) return b.eff - a.eff;
+      return b.pts - a.pts;
+    })
+    .map((rec, idx) => {
+      const val = getSortValue(rec);
+      const displayValue = metricMeta.isPct ? `${val.toFixed(1)}%` : mode === 'total' ? `${val}` : val.toFixed(1);
+      let subStat = '';
+      if (metricMeta.key === 'fgPct') {
+        subStat = `${rec.fgm}/${rec.fga} · 场均${rec.avgPts}分`;
+      } else if (metricMeta.key === 'tpPct') {
+        subStat = `${rec.tpm}/${rec.tpa} · 场均${rec.avgPts}分`;
+      } else if (metricMeta.key === 'ftPct') {
+        subStat = `${rec.ftm}/${rec.fta} · 场均${rec.avgPts}分`;
+      } else if (mode === 'total') {
+        subStat = `${rec.pts}分 ${rec.reb}板 ${rec.ast}助 · EFF ${rec.eff}`;
+      } else {
+        subStat = `场均 ${rec.avgPts}分 ${rec.avgReb}板 ${rec.avgAst}助 · EFF ${rec.avgEff}`;
+      }
+      return {
+        ...rec,
+        rank: idx + 1,
+        displayValue,
+        subStat
+      };
+    });
+
+  return {
+    list: ranked,
+    metricMeta,
+    thresholdNote,
+    totalPlayers: allPlayers.length
+  };
+}
+
+function formatTextReport(match, computed) {
+  const lines = [];
+  lines.push(`🏀 【${match.homeTeam.name} ${computed.homeScore} : ${computed.awayScore} ${match.awayTeam.name}】`);
+  lines.push(`📅 日期：${match.date}${match.title ? ` · ${match.title}` : ''}`);
+
+  const qLine = computed.quarterList.map((q) => `${q.quarter} ${q.home}-${q.away}`).join(' | ');
+  lines.push(`⏱ 节次：${qLine}`);
+
+  if (computed.mvp) {
+    const m = computed.mvp;
+    lines.push(
+      `🏆 本场MVP：${m.teamName} #${m.number} ${m.name}（${m.pts}分 ${m.reb}板 ${m.ast}助，投篮${m.fgm}/${m.fga}，EFF ${m.eff}）`
+    );
+  } else {
+    lines.push('🏆 本场MVP：暂无有效球员统计，暂不评选');
+  }
+
+  const formatTeamBlock = (name, stats, players) => {
+    lines.push('');
+    lines.push(`【${name}】${stats.pts}分 | 投篮${stats.fgPctText} | 三分${stats.tpPctText} | 篮板${stats.reb}(前${stats.oreb}/后${stats.dreb}) | 助攻${stats.ast}`);
+    players.slice(0, 6).forEach((p) => {
+      lines.push(
+        `  #${p.number} ${p.name}：${p.pts}分 ${p.reb}板(${p.oreb}前/${p.dreb}后) ${p.ast}助 ${p.stl}断 ${p.blk}帽 | ${p.fgm}/${p.fga} | EFF ${p.eff}`
+      );
+    });
+  };
+
+  formatTeamBlock(match.homeTeam.name, computed.homeTeamStats, computed.homePlayers);
+  formatTeamBlock(match.awayTeam.name, computed.awayTeamStats, computed.awayPlayers);
+
+  return lines.join('\n');
+}
+
+function computePlayerProfileStats(matches, query = {}) {
+  const { rosterPlayerId, playerName, teamName } = query;
+  const agg = {
+    gp: 0,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    mvpCount: 0,
+    ...createEmptyStatLine(),
+    careerHighs: {
+      pts: 0,
+      reb: 0,
+      ast: 0,
+      eff: 0,
+      tpm: 0
+    },
+    gameLogs: []
+  };
+
+  (matches || []).forEach((match) => {
+    const computed = computeMatchStats(match);
+    const matched = computed.allPlayers.find((p) => {
+      if (rosterPlayerId && p.rosterPlayerId === rosterPlayerId) return true;
+      if (
+        !rosterPlayerId &&
+        playerName &&
+        p.name === playerName &&
+        (!teamName || p.teamName === teamName)
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    if (!matched) return;
+
+    agg.gp += 1;
+    agg.twoPm += matched.twoPm;
+    agg.twoPa += matched.twoPa;
+    agg.tpm += matched.tpm;
+    agg.tpa += matched.tpa;
+    agg.ftm += matched.ftm;
+    agg.fta += matched.fta;
+    agg.oreb += matched.oreb;
+    agg.dreb += matched.dreb;
+    agg.ast += matched.ast;
+    agg.stl += matched.stl;
+    agg.blk += matched.blk;
+    agg.tov += matched.tov;
+    agg.pf += matched.pf;
+
+    if (matched.pts > agg.careerHighs.pts) agg.careerHighs.pts = matched.pts;
+    if (matched.reb > agg.careerHighs.reb) agg.careerHighs.reb = matched.reb;
+    if (matched.ast > agg.careerHighs.ast) agg.careerHighs.ast = matched.ast;
+    if (matched.eff > agg.careerHighs.eff) agg.careerHighs.eff = matched.eff;
+    if (matched.tpm > agg.careerHighs.tpm) agg.careerHighs.tpm = matched.tpm;
+
+    let result = '平';
+    if (computed.winnerSide === matched.teamSide) {
+      result = '胜';
+      agg.wins += 1;
+    } else if (computed.winnerSide === 'tie') {
+      result = '平';
+      agg.ties += 1;
+    } else {
+      result = '负';
+      agg.losses += 1;
+    }
+
+    const isMvp = Boolean(computed.mvp && computed.mvp.id === matched.id);
+    if (isMvp) agg.mvpCount += 1;
+
+    agg.gameLogs.push({
+      matchId: match.id,
+      title: match.title || `${match.homeTeam.name} vs ${match.awayTeam.name}`,
+      date: match.date,
+      opponent: matched.teamSide === 'home' ? match.awayTeam.name : match.homeTeam.name,
+      scoreText: `${computed.homeScore}:${computed.awayScore}`,
+      result,
+      isMvp,
+      pts: matched.pts,
+      reb: matched.reb,
+      oreb: matched.oreb,
+      dreb: matched.dreb,
+      ast: matched.ast,
+      stl: matched.stl,
+      blk: matched.blk,
+      tov: matched.tov,
+      pf: matched.pf,
+      eff: matched.eff,
+      fgText: `${matched.fgm}/${matched.fga}`,
+      tpText: `${matched.tpm}/${matched.tpa}`,
+      ftText: `${matched.ftm}/${matched.fta}`
+    });
+  });
+
+  finalizeStatLine(agg);
+
+  const gp = agg.gp || 0;
+  agg.avgPts = gp ? Number((agg.pts / gp).toFixed(1)) : 0;
+  agg.avgReb = gp ? Number((agg.reb / gp).toFixed(1)) : 0;
+  agg.avgOreb = gp ? Number((agg.oreb / gp).toFixed(1)) : 0;
+  agg.avgDreb = gp ? Number((agg.dreb / gp).toFixed(1)) : 0;
+  agg.avgAst = gp ? Number((agg.ast / gp).toFixed(1)) : 0;
+  agg.avgStl = gp ? Number((agg.stl / gp).toFixed(1)) : 0;
+  agg.avgBlk = gp ? Number((agg.blk / gp).toFixed(1)) : 0;
+  agg.avgTov = gp ? Number((agg.tov / gp).toFixed(1)) : 0;
+  agg.avgEff = gp ? Number((agg.eff / gp).toFixed(1)) : 0;
+  agg.winRateText = gp ? `${Math.round((agg.wins / gp) * 100)}%` : '-';
+
+  return agg;
+}
+
+function parseScheduleTimestamp(dateStr, timeStr) {
+  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(dateStr || ''))) return 0;
+  const time = String(timeStr || '19:30');
+  if (!/^\d{1,2}:\d{2}$/.test(time)) return 0;
+  const [year, month, day] = String(dateStr).split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const date = new Date(year, month - 1, day, hh, mm, 0, 0);
+  // Reject invalid dates/times instead of allowing Date to roll them forward.
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day ||
+    date.getHours() !== hh || date.getMinutes() !== mm
+  ) return 0;
+  return date.getTime();
+}
+
+function formatScheduleCountdown(dateStr, timeStr, nowMs = Date.now()) {
+  const ts = parseScheduleTimestamp(dateStr, timeStr);
+  if (!ts) {
+    return {
+      timestamp: 0,
+      isPast: false,
+      badgeType: 'pending',
+      countdownText: '待定时间'
+    };
+  }
+
+  const diff = ts - nowMs;
+  if (diff > 0) {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const hourMs = 60 * 60 * 1000;
+    const minMs = 60 * 1000;
+
+    const days = Math.floor(diff / dayMs);
+    const hours = Math.floor((diff % dayMs) / hourMs);
+    const mins = Math.floor((diff % hourMs) / minMs);
+
+    if (days >= 1) {
+      return {
+        timestamp: ts,
+        isPast: false,
+        badgeType: days <= 1 ? 'soon' : 'upcoming',
+        countdownText: hours > 0 ? `距离开打还有 ${days}天 ${hours}小时` : `距离开打还有 ${days}天`
+      };
+    }
+    if (hours >= 1) {
+      return {
+        timestamp: ts,
+        isPast: false,
+        badgeType: 'soon',
+        countdownText: mins > 0 ? `还有 ${hours}小时 ${mins}分钟开打` : `还有 ${hours}小时开打`
+      };
+    }
+    return {
+      timestamp: ts,
+      isPast: false,
+      badgeType: 'urgent',
+      countdownText: `即将开打（还有 ${Math.max(1, mins)} 分钟）`
+    };
+  }
+
+  const overdueMs = -diff;
+  if (overdueMs <= 2 * 60 * 60 * 1000) {
+    return {
+      timestamp: ts,
+      isPast: true,
+      badgeType: 'ready',
+      countdownText: '已到开赛时间，可随时开打'
+    };
+  }
+  return {
+    timestamp: ts,
+    isPast: true,
+    badgeType: 'expired',
+    countdownText: '已过预定开赛时间'
+  };
+}
+
+module.exports = {
+  QUARTERS,
+  EVENT_TYPES,
+  EVENT_MAP,
+  LEADERBOARD_METRICS,
+  computeMatchStats,
+  computeLeaderboard,
+  computePlayerProfileStats,
+  parseScheduleTimestamp,
+  formatScheduleCountdown,
+  formatTextReport
+};

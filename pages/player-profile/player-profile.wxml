@@ -1,0 +1,285 @@
+<view class="profile-page" wx:if="{{player && career}}">
+  <!-- 顶部深色球员档案卡 -->
+  <view class="profile-hero">
+    <view class="hero-top flex-between">
+      <view class="hero-identity flex-row">
+        <view class="jersey-badge">
+          <text class="jersey-hash">#</text>
+          <text class="jersey-num">{{player.number}}</text>
+        </view>
+        <view class="id-text">
+          <view class="flex-row">
+            <text class="p-name">{{player.name}}</text>
+            <text class="p-pos" wx:if="{{player.position}}">{{player.position}}</text>
+          </view>
+          <view class="p-team">{{teamName}}</view>
+          <view class="p-body-info" wx:if="{{player.height || player.weight}}">
+            <text wx:if="{{player.height}}">身高 {{player.height}}cm</text>
+            <text wx:if="{{player.height && player.weight}}"> · </text>
+            <text wx:if="{{player.weight}}">体重 {{player.weight}}kg</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="edit-btn" wx:if="{{canEdit}}" bindtap="onOpenEdit">编辑资料</view>
+    </view>
+
+    <view class="p-bio" wx:if="{{player.bio}}">{{player.bio}}</view>
+    <view class="p-bio muted-bio" wx:elif="{{canEdit}}" bindtap="onOpenEdit">
+      暂无球风简介，点击右上角「编辑资料」补充身高、体重与位置标签
+    </view>
+
+    <!-- 核心荣誉条 -->
+    <view class="honor-strip">
+      <view class="honor-item">
+        <text class="h-num">{{career.gp}}</text>
+        <text class="h-lbl">出战场次</text>
+      </view>
+      <view class="h-div"></view>
+      <view class="honor-item">
+        <text class="h-num">{{career.wins}}胜{{career.losses}}负</text>
+        <text class="h-lbl">胜率 {{career.winRateText}}</text>
+      </view>
+      <view class="h-div"></view>
+      <view class="honor-item">
+        <text class="h-num gold">{{career.mvpCount}}</text>
+        <text class="h-lbl">MVP 次数</text>
+      </view>
+      <view class="h-div"></view>
+      <view class="honor-item">
+        <text class="h-num orange">{{career.avgEff}}</text>
+        <text class="h-lbl">场均 EFF</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="container">
+    <!-- 生涯数据面板（场均/总计切换） -->
+    <view class="card">
+      <view class="flex-between card-head">
+        <text class="card-title">生涯技术统计</text>
+        <view class="mini-switch">
+          <text
+            class="ms-opt {{statMode === 'avg' ? 'active' : ''}}"
+            data-mode="avg"
+            bindtap="onSwitchStatMode"
+          >场均</text>
+          <text
+            class="ms-opt {{statMode === 'total' ? 'active' : ''}}"
+            data-mode="total"
+            bindtap="onSwitchStatMode"
+          >总计</text>
+        </view>
+      </view>
+
+      <view class="stat-grid">
+        <view class="sg-cell">
+          <text class="sg-val primary">{{statMode === 'avg' ? career.avgPts : career.pts}}</text>
+          <text class="sg-lbl">得分</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgReb : career.reb}}</text>
+          <text class="sg-lbl">篮板({{statMode === 'avg' ? career.avgOreb : career.oreb}}前)</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgAst : career.ast}}</text>
+          <text class="sg-lbl">助攻</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgEff : career.eff}}</text>
+          <text class="sg-lbl">效率 EFF</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgStl : career.stl}}</text>
+          <text class="sg-lbl">抢断</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgBlk : career.blk}}</text>
+          <text class="sg-lbl">盖帽</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{statMode === 'avg' ? career.avgTov : career.tov}}</text>
+          <text class="sg-lbl">失误</text>
+        </view>
+        <view class="sg-cell">
+          <text class="sg-val">{{career.pf}}</text>
+          <text class="sg-lbl">累计犯规</text>
+        </view>
+      </view>
+
+      <!-- 三项投篮命中率 -->
+      <view class="splits-box">
+        <view class="split-row">
+          <view class="flex-between split-head">
+            <text class="sp-name">投篮命中率 (FG%)</text>
+            <text class="sp-val">{{career.fgPctText}}（{{career.fgm}}/{{career.fga}}）</text>
+          </view>
+          <view class="sp-track">
+            <view class="sp-fill fill-fg" style="width: {{career.fgPct}}%;"></view>
+          </view>
+        </view>
+
+        <view class="split-row">
+          <view class="flex-between split-head">
+            <text class="sp-name">三分命中率 (3P%)</text>
+            <text class="sp-val">{{career.tpPctText}}（{{career.tpm}}/{{career.tpa}}）</text>
+          </view>
+          <view class="sp-track">
+            <view class="sp-fill fill-tp" style="width: {{career.tpPct}}%;"></view>
+          </view>
+        </view>
+
+        <view class="split-row">
+          <view class="flex-between split-head">
+            <text class="sp-name">罚球命中率 (FT%)</text>
+            <text class="sp-val">{{career.ftPctText}}（{{career.ftm}}/{{career.fta}}）</text>
+          </view>
+          <view class="sp-track">
+            <view class="sp-fill fill-ft" style="width: {{career.ftPct}}%;"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 生涯单场最高纪录 -->
+    <view class="card" wx:if="{{career.gp > 0}}">
+      <view class="card-title mb-sm">单场生涯最高（Career Highs）</view>
+      <view class="highs-row">
+        <view class="high-pill">
+          <text class="hp-val">{{career.careerHighs.pts}}</text>
+          <text class="hp-lbl">最高得分</text>
+        </view>
+        <view class="high-pill">
+          <text class="hp-val">{{career.careerHighs.reb}}</text>
+          <text class="hp-lbl">最高篮板</text>
+        </view>
+        <view class="high-pill">
+          <text class="hp-val">{{career.careerHighs.ast}}</text>
+          <text class="hp-lbl">最高助攻</text>
+        </view>
+        <view class="high-pill">
+          <text class="hp-val">{{career.careerHighs.tpm}}</text>
+          <text class="hp-lbl">单场三分</text>
+        </view>
+        <view class="high-pill">
+          <text class="hp-val eff">{{career.careerHighs.eff}}</text>
+          <text class="hp-lbl">最高EFF</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 历史出战记录 -->
+    <view class="card">
+      <view class="flex-between card-head">
+        <text class="card-title">历史出战记录</text>
+        <text class="muted-xs">点击查看全场战报</text>
+      </view>
+
+      <view wx:if="{{career.gameLogs.length > 0}}">
+        <view
+          class="log-card"
+          wx:for="{{career.gameLogs}}"
+          wx:key="matchId"
+          data-match-id="{{item.matchId}}"
+          bindtap="onOpenMatchDetail"
+        >
+          <view class="flex-between log-top">
+            <view class="flex-row">
+              <text class="res-tag res-{{item.result === '胜' ? 'win' : item.result === '负' ? 'lose' : 'tie'}}">{{item.result}}</text>
+              <text class="log-opp">vs {{item.opponent}}</text>
+              <text class="tag tag-mvp mvp-mini" wx:if="{{item.isMvp}}">MVP</text>
+            </view>
+            <text class="log-date">{{item.date}}</text>
+          </view>
+          <view class="log-meta flex-between">
+            <text class="log-score">比分 {{item.scoreText}} · {{item.title}}</text>
+            <text class="log-eff">EFF {{item.eff}}</text>
+          </view>
+          <view class="log-stats">
+            <text class="ls-pts">{{item.pts}}分</text>
+            <text class="ls-item">{{item.reb}}板({{item.oreb}}前/{{item.dreb}}后)</text>
+            <text class="ls-item">{{item.ast}}助</text>
+            <text class="ls-item">{{item.stl}}断 {{item.blk}}帽</text>
+            <text class="ls-item">投篮 {{item.fgText}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="empty-inline" wx:else>该球员暂未有已记录的出场数据</view>
+    </view>
+  </view>
+
+  <!-- 编辑球员资料弹窗 -->
+  <view class="modal-mask" wx:if="{{showEditModal}}" bindtap="onCloseEdit">
+    <view class="modal-box" catchtap="noop">
+      <view class="modal-title">编辑球员个人资料</view>
+
+      <view class="m-row">
+        <text class="m-label">球衣号码</text>
+        <input
+          class="m-input"
+          type="number"
+          maxlength="3"
+          value="{{editForm.number}}"
+          data-field="number"
+          bindinput="onEditInput"
+          placeholder="如 23"
+        />
+      </view>
+      <view class="m-row">
+        <text class="m-label">球员姓名</text>
+        <input
+          class="m-input"
+          value="{{editForm.name}}"
+          data-field="name"
+          bindinput="onEditInput"
+          placeholder="输入姓名"
+        />
+      </view>
+      <view class="m-row">
+        <text class="m-label">场上位置</text>
+        <picker mode="selector" range="{{positions}}" value="{{editForm.posIndex}}" bindchange="onEditPosChange" class="m-picker">
+          <view class="m-picker-val">{{positions[editForm.posIndex]}} ▾</view>
+        </picker>
+      </view>
+      <view class="m-row">
+        <text class="m-label">身高 (cm)</text>
+        <input
+          class="m-input"
+          type="number"
+          maxlength="3"
+          value="{{editForm.height}}"
+          data-field="height"
+          bindinput="onEditInput"
+          placeholder="选填，如 185"
+        />
+      </view>
+      <view class="m-row">
+        <text class="m-label">体重 (kg)</text>
+        <input
+          class="m-input"
+          type="number"
+          maxlength="3"
+          value="{{editForm.weight}}"
+          data-field="weight"
+          bindinput="onEditInput"
+          placeholder="选填，如 80"
+        />
+      </view>
+      <view class="m-row-col">
+        <text class="m-label-top">球风 / 个人简介</text>
+        <input
+          class="m-input-full"
+          value="{{editForm.bio}}"
+          data-field="bio"
+          bindinput="onEditInput"
+          placeholder="如：外线精准射手，防守积极"
+        />
+      </view>
+
+      <view class="modal-actions">
+        <view class="btn-ghost m-btn" bindtap="onCloseEdit">取消</view>
+        <view class="btn-primary m-btn" bindtap="onSaveEdit">保存资料</view>
+      </view>
+    </view>
+  </view>
+</view>

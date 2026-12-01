@@ -1,0 +1,149 @@
+<view class="lb-page">
+  <!-- 顶部深色控制台 -->
+  <view class="lb-header">
+    <view class="flex-between">
+      <view>
+        <view class="lb-title">球员排行榜</view>
+        <view class="lb-sub">基于本地 {{matchCount}} 场比赛自动汇总</view>
+      </view>
+      <view class="mode-switch" wx:if="{{!isPctMetric}}">
+        <view
+          class="ms-btn {{mode === 'avg' ? 'active' : ''}}"
+          data-mode="avg"
+          bindtap="onSwitchMode"
+        >场均</view>
+        <view
+          class="ms-btn {{mode === 'total' ? 'active' : ''}}"
+          data-mode="total"
+          bindtap="onSwitchMode"
+        >总计</view>
+      </view>
+      <view class="pct-badge" wx:else>累计命中率</view>
+    </view>
+
+    <!-- 榜单维度横向切换 -->
+    <scroll-view scroll-x="true" class="metric-scroll" enable-flex="true">
+      <view class="metric-list">
+        <view
+          wx:for="{{metrics}}"
+          wx:key="key"
+          class="metric-pill {{activeMetric === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onSelectMetric"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="container">
+    <!-- 命中率门槛提示 -->
+    <view class="threshold-tip" wx:if="{{thresholdNote}}">
+      ℹ️ {{thresholdNote}}
+    </view>
+
+    <!-- 排行列表 -->
+    <view class="card rank-card" wx:if="{{list.length > 0}}">
+      <view
+        class="rank-row flex-between"
+        wx:for="{{list}}"
+        wx:key="key"
+        data-index="{{index}}"
+        bindtap="onOpenPlayer"
+      >
+        <view class="rank-left flex-row">
+          <view class="rank-badge rank-{{item.rank <= 3 ? item.rank : 'other'}}">
+            {{item.rank === 1 ? '1' : item.rank === 2 ? '2' : item.rank === 3 ? '3' : item.rank}}
+          </view>
+          <view class="player-info">
+            <view class="flex-row">
+              <text class="p-num">#{{item.number}}</text>
+              <text class="p-name">{{item.name}}</text>
+              <text class="p-team">{{item.teamName}}</text>
+            </view>
+            <view class="p-sub">{{item.gp}}场 · {{item.subStat}}</view>
+          </view>
+        </view>
+
+        <view class="rank-right">
+          <text class="val-num {{item.rank === 1 ? 'top-one' : ''}}">{{item.displayValue}}</text>
+          <text class="val-hint">详情 ›</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card empty-state" wx:else>
+      <view class="empty-title">暂无符合条件的球员数据</view>
+      <view class="empty-desc">
+        {{thresholdNote ? '目前还没有球员达到该命中率榜单的最低出手次数' : '新建并记录一场比赛后，这里会自动生成球员排行榜'}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 球员生涯详情弹窗 -->
+  <view class="modal-mask" wx:if="{{selectedPlayer}}" bindtap="onClosePlayer">
+    <view class="player-modal" catchtap="noop">
+      <view class="pm-header flex-between">
+        <view>
+          <view class="pm-name">#{{selectedPlayer.number}} {{selectedPlayer.name}}</view>
+          <view class="pm-team">{{selectedPlayer.teamName}} · 累计出战 {{selectedPlayer.gp}} 场</view>
+        </view>
+        <view class="flex-row">
+          <text class="pm-profile-link" bindtap="onGoPlayerProfile">个人主页 ›</text>
+          <view class="pm-close" bindtap="onClosePlayer">×</view>
+        </view>
+      </view>
+
+      <view class="pm-section-title">场均核心数据</view>
+      <view class="pm-grid">
+        <view class="pm-cell">
+          <text class="pm-val">{{selectedPlayer.avgPts}}</text>
+          <text class="pm-lbl">得分</text>
+        </view>
+        <view class="pm-cell">
+          <text class="pm-val">{{selectedPlayer.avgReb}}</text>
+          <text class="pm-lbl">篮板</text>
+        </view>
+        <view class="pm-cell">
+          <text class="pm-val">{{selectedPlayer.avgAst}}</text>
+          <text class="pm-lbl">助攻</text>
+        </view>
+        <view class="pm-cell">
+          <text class="pm-val highlight">{{selectedPlayer.avgEff}}</text>
+          <text class="pm-lbl">EFF</text>
+        </view>
+      </view>
+
+      <view class="pm-splits">
+        <view class="split-item">
+          <text class="sp-label">投篮</text>
+          <text class="sp-val">{{selectedPlayer.fgPctText}} ({{selectedPlayer.fgm}}/{{selectedPlayer.fga}})</text>
+        </view>
+        <view class="split-item">
+          <text class="sp-label">三分</text>
+          <text class="sp-val">{{selectedPlayer.tpPctText}} ({{selectedPlayer.tpm}}/{{selectedPlayer.tpa}})</text>
+        </view>
+        <view class="split-item">
+          <text class="sp-label">罚球</text>
+          <text class="sp-val">{{selectedPlayer.ftPctText}} ({{selectedPlayer.ftm}}/{{selectedPlayer.fta}})</text>
+        </view>
+        <view class="split-item">
+          <text class="sp-label">总计</text>
+          <text class="sp-val">{{selectedPlayer.pts}}分 · {{selectedPlayer.oreb}}前/{{selectedPlayer.dreb}}后板 · {{selectedPlayer.stl}}断 {{selectedPlayer.blk}}帽</text>
+        </view>
+      </view>
+
+      <view class="pm-section-title">单场记录</view>
+      <scroll-view scroll-y="true" class="log-scroll">
+        <view class="log-row" wx:for="{{selectedPlayer.gameLogs}}" wx:key="matchId">
+          <view class="flex-between">
+            <text class="log-opp">vs {{item.opponent}} ({{item.scoreText}})</text>
+            <text class="log-date">{{item.date}}</text>
+          </view>
+          <view class="log-line">
+            {{item.pts}}分 · {{item.reb}}板({{item.oreb}}前/{{item.dreb}}后) · {{item.ast}}助 · 投篮{{item.fgText}} · EFF {{item.eff}}
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

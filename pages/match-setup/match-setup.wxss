@@ -1,0 +1,194 @@
+.setup-page {
+  padding-bottom: 160rpx;
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #0F172A;
+  margin-bottom: 18rpx;
+}
+
+.no-margin {
+  margin-bottom: 0;
+}
+
+.team-header {
+  margin-bottom: 18rpx;
+}
+
+.dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  margin-right: 12rpx;
+}
+
+.dot-home {
+  background: #EA580C;
+}
+
+.dot-away {
+  background: #2563EB;
+}
+
+.gap-sm {
+  gap: 12rpx;
+}
+
+.mini-btn {
+  font-size: 22rpx;
+  color: #EA580C;
+  background: #FFF7ED;
+  border: 1rpx solid #FED7AA;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  font-weight: 600;
+}
+
+.mini-btn-ghost {
+  font-size: 22rpx;
+  color: #64748B;
+  background: #F1F5F9;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #F1F5F9;
+}
+
+.form-label {
+  width: 140rpx;
+  font-size: 26rpx;
+  color: #475569;
+  font-weight: 500;
+}
+
+.form-input {
+  flex: 1;
+  font-size: 28rpx;
+  color: #0F172A;
+}
+
+.picker-wrap {
+  flex: 1;
+}
+
+.picker-val {
+  font-size: 28rpx;
+  color: #0F172A;
+  font-weight: 500;
+}
+
+.player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin: 18rpx 0;
+}
+
+.player-chip {
+  display: inline-flex;
+  align-items: center;
+  background: #FFF7ED;
+  border: 1rpx solid #FDBA74;
+  border-radius: 12rpx;
+  padding: 8rpx 14rpx;
+}
+
+.away-chip {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+}
+
+.chip-num {
+  font-size: 24rpx;
+  font-weight: 800;
+  color: #EA580C;
+  margin-right: 8rpx;
+}
+
+.away-num {
+  color: #2563EB;
+}
+
+.chip-name {
+  font-size: 25rpx;
+  color: #1E293B;
+  font-weight: 500;
+}
+
+.chip-del {
+  margin-left: 12rpx;
+  font-size: 28rpx;
+  color: #94A3B8;
+  padding: 0 4rpx;
+}
+
+.empty-hint {
+  font-size: 24rpx;
+  color: #94A3B8;
+  padding: 20rpx 0;
+}
+
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+
+.input-num {
+  width: 120rpx;
+  height: 72rpx;
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 12rpx;
+  padding: 0 16rpx;
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.input-name {
+  flex: 1;
+  height: 72rpx;
+  background: #F8FAFC;
+  border: 1rpx solid #E2E8F0;
+  border-radius: 12rpx;
+  padding: 0 18rpx;
+  font-size: 26rpx;
+}
+
+.add-btn {
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 24rpx;
+  background: #0F172A;
+  color: #FFFFFF;
+  border-radius: 12rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.away-add {
+  background: #1D4ED8;
+}
+
+.bottom-spacer {
+  height: 40rpx;
+}
+
+.sticky-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #FFFFFF;
+  padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -4rpx 16rpx rgba(15, 23, 42, 0.08);
+  z-index: 20;
+}

@@ -1,0 +1,195 @@
+<view class="detail-page" wx:if="{{match && computed}}">
+  <!-- 顶部比分与节次得分表 -->
+  <view class="hero-board">
+    <view class="flex-between hero-meta">
+      <text class="meta-title">{{match.title}}</text>
+      <text class="meta-date">{{match.date}}</text>
+    </view>
+
+    <view class="score-row">
+      <view class="team-block">
+        <text class="t-name">{{match.homeTeam.name}}</text>
+        <text class="t-badge">主队</text>
+      </view>
+      <view class="score-main">
+        <text class="s-val {{computed.winnerSide === 'home' ? 'win' : ''}}">{{computed.homeScore}}</text>
+        <text class="s-sep">:</text>
+        <text class="s-val {{computed.winnerSide === 'away' ? 'win' : ''}}">{{computed.awayScore}}</text>
+      </view>
+      <view class="team-block team-block-right">
+        <text class="t-name">{{match.awayTeam.name}}</text>
+        <text class="t-badge">客队</text>
+      </view>
+    </view>
+
+    <!-- 节次比分表 -->
+    <view class="q-table">
+      <view class="q-row q-head">
+        <text class="q-cell q-team">球队</text>
+        <text class="q-cell" wx:for="{{computed.quarterList}}" wx:key="quarter">{{item.quarter}}</text>
+        <text class="q-cell q-total">总分</text>
+      </view>
+      <view class="q-row">
+        <text class="q-cell q-team">{{match.homeTeam.name}}</text>
+        <text class="q-cell" wx:for="{{computed.quarterList}}" wx:key="quarter">{{item.home}}</text>
+        <text class="q-cell q-total">{{computed.homeScore}}</text>
+      </view>
+      <view class="q-row">
+        <text class="q-cell q-team">{{match.awayTeam.name}}</text>
+        <text class="q-cell" wx:for="{{computed.quarterList}}" wx:key="quarter">{{item.away}}</text>
+        <text class="q-cell q-total">{{computed.awayScore}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="container">
+    <!-- 本场 MVP 卡片 -->
+    <view class="mvp-card" wx:if="{{displayMvp && computed.totalEvents > 0}}">
+      <view class="flex-between mvp-top">
+        <view class="flex-row">
+          <text class="mvp-crown">🏆</text>
+          <text class="mvp-heading">本场 MVP（效率值评选）</text>
+        </view>
+        <view class="mvp-toggle">
+          <text
+            class="mt-item {{mvpMode === 'winner' ? 'active' : ''}}"
+            data-mode="winner"
+            bindtap="onMvpModeTap"
+          >胜方</text>
+          <text
+            class="mt-item {{mvpMode === 'overall' ? 'active' : ''}}"
+            data-mode="overall"
+            bindtap="onMvpModeTap"
+          >全场</text>
+        </view>
+      </view>
+
+      <view class="flex-between mvp-body">
+        <view>
+          <view class="mvp-player-name">#{{displayMvp.number}} {{displayMvp.name}}</view>
+          <view class="mvp-team-name">{{displayMvp.teamName}}</view>
+        </view>
+        <view class="mvp-eff-box">
+          <text class="eff-num">{{displayMvp.eff}}</text>
+          <text class="eff-lbl">EFF 效率值</text>
+        </view>
+      </view>
+
+      <view class="mvp-grid">
+        <view class="mg-cell">
+          <text class="mg-val">{{displayMvp.pts}}</text>
+          <text class="mg-lbl">得分</text>
+        </view>
+        <view class="mg-cell">
+          <text class="mg-val">{{displayMvp.reb}}</text>
+          <text class="mg-lbl">篮板({{displayMvp.oreb}}前)</text>
+        </view>
+        <view class="mg-cell">
+          <text class="mg-val">{{displayMvp.ast}}</text>
+          <text class="mg-lbl">助攻</text>
+        </view>
+        <view class="mg-cell">
+          <text class="mg-val">{{displayMvp.fgPctText}}</text>
+          <text class="mg-lbl">投篮 {{displayMvp.fgm}}/{{displayMvp.fga}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 球队数据对比 -->
+    <view class="card">
+      <view class="card-title">球队技术统计对比</view>
+      <view class="compare-legend flex-between">
+        <text class="leg-home">{{match.homeTeam.name}}</text>
+        <text class="leg-away">{{match.awayTeam.name}}</text>
+      </view>
+
+      <view class="cmp-row" wx:for="{{teamCompareRows}}" wx:key="label">
+        <view class="cmp-head flex-between">
+          <text class="cmp-val {{item.homeLead ? 'lead-home' : ''}}">{{item.homeText}}</text>
+          <text class="cmp-label">{{item.label}}</text>
+          <text class="cmp-val {{item.awayLead ? 'lead-away' : ''}}">{{item.awayText}}</text>
+        </view>
+        <view class="cmp-bar">
+          <view class="bar-home" style="width: {{item.homePct}}%;"></view>
+          <view class="bar-away" style="width: {{item.awayPct}}%;"></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 球员详细数据表 (Box Score) -->
+    <view class="card box-card">
+      <view class="flex-between box-header">
+        <text class="card-title no-margin">球员详细数据表</text>
+        <text class="scroll-hint">← 左右滑动 →</text>
+      </view>
+
+      <view class="box-tabs">
+        <view
+          class="box-tab {{boxTab === 'home' ? 'active' : ''}}"
+          data-tab="home"
+          bindtap="onBoxTabTap"
+        >{{match.homeTeam.name}}</view>
+        <view
+          class="box-tab {{boxTab === 'away' ? 'active' : ''}}"
+          data-tab="away"
+          bindtap="onBoxTabTap"
+        >{{match.awayTeam.name}}</view>
+        <view
+          class="box-tab {{boxTab === 'all' ? 'active' : ''}}"
+          data-tab="all"
+          bindtap="onBoxTabTap"
+        >全场EFF榜</view>
+      </view>
+
+      <scroll-view scroll-x="true" class="box-scroll">
+        <view class="box-table">
+          <view class="bt-row bt-head">
+            <text class="bt-col col-player">球员</text>
+            <text class="bt-col col-sm">得分</text>
+            <text class="bt-col col-sm">EFF</text>
+            <text class="bt-col col-md">篮板(前/后)</text>
+            <text class="bt-col col-sm">助攻</text>
+            <text class="bt-col col-sm">抢断</text>
+            <text class="bt-col col-sm">盖帽</text>
+            <text class="bt-col col-md">投篮</text>
+            <text class="bt-col col-sm">FG%</text>
+            <text class="bt-col col-md">三分</text>
+            <text class="bt-col col-sm">3P%</text>
+            <text class="bt-col col-md">罚球</text>
+            <text class="bt-col col-sm">FT%</text>
+            <text class="bt-col col-sm">失误</text>
+            <text class="bt-col col-sm">犯规</text>
+          </view>
+
+          <view class="bt-row" wx:for="{{boxPlayers}}" wx:key="id">
+            <view class="bt-col col-player player-cell">
+              <text class="pc-num">#{{item.number}}</text>
+              <text class="pc-name">{{item.name}}</text>
+            </view>
+            <text class="bt-col col-sm bold-pts">{{item.pts}}</text>
+            <text class="bt-col col-sm bold-eff">{{item.eff}}</text>
+            <text class="bt-col col-md">{{item.reb}} ({{item.oreb}}/{{item.dreb}})</text>
+            <text class="bt-col col-sm">{{item.ast}}</text>
+            <text class="bt-col col-sm">{{item.stl}}</text>
+            <text class="bt-col col-sm">{{item.blk}}</text>
+            <text class="bt-col col-md">{{item.fgm}}/{{item.fga}}</text>
+            <text class="bt-col col-sm">{{item.fgPctText}}</text>
+            <text class="bt-col col-md">{{item.tpm}}/{{item.tpa}}</text>
+            <text class="bt-col col-sm">{{item.tpPctText}}</text>
+            <text class="bt-col col-md">{{item.ftm}}/{{item.fta}}</text>
+            <text class="bt-col col-sm">{{item.ftPctText}}</text>
+            <text class="bt-col col-sm">{{item.tov}}</text>
+            <text class="bt-col col-sm">{{item.pf}}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <view class="sticky-actions">
+    <view class="btn-dark act-half" bindtap="onCopyReport">复制微信群战报</view>
+    <view class="btn-primary act-half" wx:if="{{isAdmin}}" bindtap="onResumeScoring">
+      {{match.status === 'live' ? '返回继续记分' : '重新打开修改'}}
+    </view>
+  </view>
+</view>

@@ -1,0 +1,61 @@
+# Operating system files
+.DS_Store
+._*
+Thumbs.db
+
+# Dependencies
+node_modules/
+
+# Environment variables and local credentials
+.env*
+!.env.example
+!.env.template
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+
+# WeChat Developer Tools private settings
+project.private.config.json
+project.*.private.config.json
+
+# Logs and temporary files
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+tmp/
+temp/
+
+# Caches
+.cache/
+.npm/
+.yarn/cache/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.eslintcache
+.stylelintcache
+
+# Build, coverage, and generated test output
+dist/
+build/
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+*.tsbuildinfo
+
+# Local editor settings
+.idea/
+.vscode/

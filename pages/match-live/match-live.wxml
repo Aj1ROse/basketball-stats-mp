@@ -1,0 +1,210 @@
+<view class="live-page" wx:if="{{match}}">
+  <!-- 顶部深色记分牌 -->
+  <view class="board">
+    <view class="board-scores">
+      <view class="board-team">
+        <text class="board-team-name">{{match.homeTeam.name}}</text>
+        <text class="board-foul">本节犯规 {{homeQuarterFouls}}</text>
+      </view>
+      <view class="board-center">
+        <text class="board-num">{{homeScore}}</text>
+        <text class="board-vs">:</text>
+        <text class="board-num">{{awayScore}}</text>
+      </view>
+      <view class="board-team board-team-right">
+        <text class="board-team-name">{{match.awayTeam.name}}</text>
+        <text class="board-foul">本节犯规 {{awayQuarterFouls}}</text>
+      </view>
+    </view>
+
+    <!-- 节次切换与快捷操作 -->
+    <view class="board-bar flex-between">
+      <view class="quarter-pills">
+        <view
+          wx:for="{{quarters}}"
+          wx:key="*this"
+          class="q-pill {{match.currentQuarter === item ? 'active' : ''}}"
+          data-quarter="{{item}}"
+          bindtap="onSwitchQuarter"
+        >{{item}}</view>
+      </view>
+      <view class="board-actions">
+        <text class="board-btn" bindtap="onOpenDetail">数据表</text>
+        <text class="board-btn finish" bindtap="onFinishMatch">结束</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 主客队切换 -->
+  <view class="team-tabs">
+    <view
+      class="team-tab {{activeSide === 'home' ? 'active-home' : ''}}"
+      data-side="home"
+      bindtap="onSwitchSide"
+    >主队 · {{match.homeTeam.name}}</view>
+    <view
+      class="team-tab {{activeSide === 'away' ? 'active-away' : ''}}"
+      data-side="away"
+      bindtap="onSwitchSide"
+    >客队 · {{match.awayTeam.name}}</view>
+  </view>
+
+  <!-- 球员选择九宫格 -->
+  <view class="section-box">
+    <view class="flex-between section-head">
+      <text class="section-label">第一步：点选球员</text>
+      <text class="add-inline-btn" bindtap="onOpenAddModal">+ 临时加人</text>
+    </view>
+
+    <view class="player-grid">
+      <view
+        wx:for="{{activePlayers}}"
+        wx:key="id"
+        class="player-card {{selectedPlayerId === item.id ? (activeSide === 'home' ? 'selected-home' : 'selected-away') : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSelectPlayer"
+      >
+        <view class="p-top flex-between">
+          <text class="p-num">#{{item.number}}</text>
+          <text class="p-pf {{item.pf >= 5 ? 'pf-warn' : ''}}">{{item.pf}}犯</text>
+        </view>
+        <view class="p-name">{{item.name}}</view>
+        <view class="p-mini">
+          <text class="p-pts">{{item.pts}}分</text>
+          <text class="p-sub">{{item.reb}}板 {{item.ast}}助</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 当前选中球员实时概览 -->
+  <view class="selected-banner" wx:if="{{selectedPlayer}}">
+    <view class="flex-between">
+      <view class="flex-row">
+        <text class="sel-tag">{{selectedPlayer.teamSide === 'home' ? '主' : '客'}}</text>
+        <text class="sel-name">#{{selectedPlayer.number}} {{selectedPlayer.name}}</text>
+      </view>
+      <text class="sel-eff">EFF {{selectedPlayer.eff}}</text>
+    </view>
+    <view class="sel-stats">
+      {{selectedPlayer.pts}}分 · 投篮{{selectedPlayer.fgm}}/{{selectedPlayer.fga}}({{selectedPlayer.fgPctText}}) · 篮板{{selectedPlayer.reb}}(前{{selectedPlayer.oreb}}/后{{selectedPlayer.dreb}}) · 助{{selectedPlayer.ast}} 断{{selectedPlayer.stl}} 帽{{selectedPlayer.blk}} 失{{selectedPlayer.tov}}
+    </view>
+  </view>
+
+  <!-- 第二步：快捷录入操作面板 -->
+  <view class="section-box action-panel">
+    <view class="flex-between section-head">
+      <text class="section-label">第二步：点击记录事件</text>
+      <view class="undo-btn" bindtap="onUndoLast">↩ 撤销上一条</view>
+    </view>
+
+    <!-- 投篮得分 6 键 -->
+    <view class="shot-grid">
+      <view class="act-btn act-make" data-type="2pm" bindtap="onRecordEvent">
+        <text class="act-title">2分中</text>
+        <text class="act-sub">+2 分</text>
+      </view>
+      <view class="act-btn act-make-three" data-type="3pm" bindtap="onRecordEvent">
+        <text class="act-title">3分中</text>
+        <text class="act-sub">+3 分</text>
+      </view>
+      <view class="act-btn act-make-ft" data-type="ftm" bindtap="onRecordEvent">
+        <text class="act-title">罚球中</text>
+        <text class="act-sub">+1 分</text>
+      </view>
+      <view class="act-btn act-miss" data-type="2pa_miss" bindtap="onRecordEvent">
+        <text class="act-title">2分不中</text>
+        <text class="act-sub">记出手</text>
+      </view>
+      <view class="act-btn act-miss" data-type="3pa_miss" bindtap="onRecordEvent">
+        <text class="act-title">3分不中</text>
+        <text class="act-sub">记出手</text>
+      </view>
+      <view class="act-btn act-miss" data-type="fta_miss" bindtap="onRecordEvent">
+        <text class="act-title">罚球不中</text>
+        <text class="act-sub">记罚出</text>
+      </view>
+    </view>
+
+    <!-- 篮板/助攻/防守/失误犯规 7 键 -->
+    <view class="other-grid">
+      <view class="act-btn act-reb" data-type="oreb" bindtap="onRecordEvent">
+        <text class="act-title-sm">前场板</text>
+      </view>
+      <view class="act-btn act-reb" data-type="dreb" bindtap="onRecordEvent">
+        <text class="act-title-sm">后场板</text>
+      </view>
+      <view class="act-btn act-pos" data-type="ast" bindtap="onRecordEvent">
+        <text class="act-title-sm">助攻</text>
+      </view>
+      <view class="act-btn act-pos" data-type="stl" bindtap="onRecordEvent">
+        <text class="act-title-sm">抢断</text>
+      </view>
+      <view class="act-btn act-pos" data-type="blk" bindtap="onRecordEvent">
+        <text class="act-title-sm">盖帽</text>
+      </view>
+      <view class="act-btn act-neg" data-type="tov" bindtap="onRecordEvent">
+        <text class="act-title-sm">失误</text>
+      </view>
+      <view class="act-btn act-neg" data-type="pf" bindtap="onRecordEvent">
+        <text class="act-title-sm">犯规</text>
+      </view>
+    </view>
+
+    <view class="flash-bar" wx:if="{{lastFlash}}">{{lastFlash}}</view>
+  </view>
+
+  <!-- 实时文字实况流 -->
+  <view class="section-box stream-box">
+    <view class="flex-between section-head">
+      <text class="section-label">最近记录流水（点击 × 可删除）</text>
+      <text class="muted-xs">共 {{match.events.length}} 条</text>
+    </view>
+
+    <view wx:if="{{recentEvents.length > 0}}">
+      <view class="event-row flex-between" wx:for="{{recentEvents}}" wx:key="id">
+        <view class="flex-row event-left">
+          <text class="ev-q">{{item.quarter}}</text>
+          <text class="ev-side {{item.teamSide === 'home' ? 'home' : 'away'}}">{{item.teamSide === 'home' ? '主' : '客'}}</text>
+          <text class="ev-player">#{{item.playerNumber}} {{item.playerName}}</text>
+          <text class="ev-type tone-{{item.tone}}">{{item.label}}</text>
+        </view>
+        <view class="flex-row">
+          <text class="ev-time">{{item.timeText}}</text>
+          <text
+            class="ev-del"
+            data-id="{{item.id}}"
+            data-desc="{{item.quarter}} #{{item.playerNumber}} {{item.playerName}} {{item.label}}"
+            bindtap="onDeleteEvent"
+          >×</text>
+        </view>
+      </view>
+    </view>
+    <view class="empty-stream" wx:else>还没有记录事件，选中球员后点击上方按钮即可开始</view>
+  </view>
+
+  <!-- 临时加人弹窗 -->
+  <view class="modal-mask" wx:if="{{showAddModal}}" bindtap="onCloseAddModal">
+    <view class="modal-box" catchtap="noop">
+      <view class="modal-title">临时添加球员（{{activeSide === 'home' ? match.homeTeam.name : match.awayTeam.name}}）</view>
+      <input
+        class="modal-input"
+        type="number"
+        maxlength="3"
+        placeholder="球衣号码，如 8"
+        value="{{newPlayerNum}}"
+        bindinput="onNewNumInput"
+      />
+      <input
+        class="modal-input"
+        placeholder="球员姓名"
+        value="{{newPlayerName}}"
+        bindinput="onNewNameInput"
+      />
+      <view class="modal-actions">
+        <view class="btn-ghost modal-btn" bindtap="onCloseAddModal">取消</view>
+        <view class="btn-primary modal-btn" bindtap="onConfirmAddPlayer">确定添加</view>
+      </view>
+    </view>
+  </view>
+</view>

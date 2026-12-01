@@ -1,0 +1,53 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/schedule/schedule",
+    "pages/leaderboard/leaderboard",
+    "pages/roster/roster",
+    "pages/match-setup/match-setup",
+    "pages/match-live/match-live",
+    "pages/match-detail/match-detail",
+    "pages/player-profile/player-profile"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#0F172A",
+    "navigationBarTitleText": "篮坛数据官",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#F1F5F9"
+  },
+  "tabBar": {
+    "color": "#64748B",
+    "selectedColor": "#EA580C",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "比赛",
+        "iconPath": "assets/icons/match.png",
+        "selectedIconPath": "assets/icons/match-active.png"
+      },
+      {
+        "pagePath": "pages/schedule/schedule",
+        "text": "赛程",
+        "iconPath": "assets/icons/schedule.png",
+        "selectedIconPath": "assets/icons/schedule-active.png"
+      },
+      {
+        "pagePath": "pages/leaderboard/leaderboard",
+        "text": "球员榜",
+        "iconPath": "assets/icons/rank.png",
+        "selectedIconPath": "assets/icons/rank-active.png"
+      },
+      {
+        "pagePath": "pages/roster/roster",
+        "text": "球队库",
+        "iconPath": "assets/icons/team.png",
+        "selectedIconPath": "assets/icons/team-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

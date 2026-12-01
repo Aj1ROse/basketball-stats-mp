@@ -1,0 +1,170 @@
+<view class="container roster-page">
+  <!-- 当前身份与权限管理卡 -->
+  <view class="card role-card {{isAdmin ? 'role-admin' : 'role-viewer'}}">
+    <view class="flex-between rc-top">
+      <view>
+        <view class="rc-title">{{isAdmin ? '👑 当前身份：管理员' : '👤 当前身份：普通用户'}}</view>
+        <view class="rc-desc">
+          {{isAdmin ? '拥有全部比赛记分、赛程安排、球队管理与数据维护权限' : '只读查看模式，可浏览战报、赛程、榜单与球员主页，无法增删改'}}
+        </view>
+      </view>
+    </view>
+    <view class="rc-actions">
+      <view class="rc-btn-main" bindtap="onSwitchRole">
+        {{isAdmin ? '切换为普通用户（只读）' : '验证口令切换管理员'}}
+      </view>
+      <view class="rc-btn-sub" wx:if="{{isAdmin}}" bindtap="onChangePasscode">修改口令</view>
+    </view>
+  </view>
+
+  <!-- 新增常驻球队（仅管理员可见） -->
+  <view class="card" wx:if="{{isAdmin}}">
+    <view class="sec-title">新建常驻球队</view>
+    <view class="sec-desc">保存固定球友阵容，新建比赛时一键导入，跨场次自动累计同一球员的排行榜数据。</view>
+    <view class="create-row">
+      <input
+        class="team-input"
+        placeholder="输入球队名称，如：周末飞鹰队"
+        value="{{newTeamName}}"
+        maxlength="{{teamNameMaxLength}}"
+        bindinput="onNewTeamInput"
+      />
+      <view class="create-btn" bindtap="onAddTeam">+ 创建</view>
+    </view>
+  </view>
+
+  <!-- 球队列表 -->
+  <view wx:if="{{teams.length > 0}}">
+    <view class="card team-card" wx:for="{{teams}}" wx:key="id">
+      <view class="tc-head" data-id="{{item.id}}" bindtap="onToggleTeam"
+        aria-role="button" aria-label="{{item.name}}，{{item.players.length}}人，{{item.expanded ? '点击收起球员' : '点击展开球员'}}">
+        <view class="tc-summary">
+          <image wx:if="{{item.logo && !item.logoFailed}}" class="tc-logo" src="{{item.logo}}" mode="aspectFill"
+            data-id="{{item.id}}" data-logo="{{item.logo}}" binderror="onTeamLogoError" />
+          <view wx:else class="tc-logo tc-logo-default">{{item.initial}}</view>
+          <view class="tc-info">
+            <view class="tc-name">{{item.name}}</view>
+            <view class="tc-meta">
+              <text class="tc-count">{{item.players.length}} 人</text>
+              <text class="tc-toggle">{{item.expanded ? '收起球员' : '展开球员'}}</text>
+              <view class="tc-chevron {{item.expanded ? 'is-expanded' : ''}}"></view>
+            </view>
+          </view>
+        </view>
+        <view class="tc-actions" wx:if="{{isAdmin}}">
+          <text class="tc-edit" data-id="{{item.id}}" catchtap="onOpenTeamEdit">编辑</text>
+          <text class="tc-del" data-id="{{item.id}}" data-name="{{item.name}}" catchtap="onDeleteTeam">删除</text>
+        </view>
+      </view>
+
+      <view class="tc-body" wx:if="{{item.expanded}}">
+        <view class="roster-list" wx:if="{{item.players.length > 0}}">
+          <view
+            class="roster-item flex-between"
+            wx:for="{{item.players}}"
+            wx:for-item="p"
+            wx:key="id"
+            data-team-id="{{item.id}}"
+            data-player-id="{{p.id}}"
+            bindtap="onOpenPlayerProfile"
+          >
+            <view class="flex-row ri-main">
+              <text class="ri-num">#{{p.number}}</text>
+              <view class="ri-info">
+                <view class="flex-row">
+                  <text class="ri-name">{{p.name}}</text>
+                  <text class="ri-pos" wx:if="{{p.position}}">{{p.position}}</text>
+                </view>
+                <text class="ri-sub" wx:if="{{p.height || p.weight}}">
+                  {{p.height ? p.height + 'cm' : ''}}{{p.height && p.weight ? ' · ' : ''}}{{p.weight ? p.weight + 'kg' : ''}}
+                </text>
+              </view>
+            </view>
+            <view class="flex-row">
+              <text class="ri-profile">主页 ›</text>
+              <text
+                wx:if="{{isAdmin}}"
+                class="ri-del"
+                data-team-id="{{item.id}}"
+                data-player-id="{{p.id}}"
+                catchtap="onRemovePlayer"
+              >移除</text>
+            </view>
+          </view>
+        </view>
+        <view class="empty-inline" wx:else>{{isAdmin ? '暂无球员，请在下方添加' : '该球队暂未录入球员'}}</view>
+
+        <!-- 添加球员表单（仅管理员可见） -->
+        <view class="add-player-row" wx:if="{{isAdmin}}">
+          <input
+            class="ap-num"
+            type="number"
+            maxlength="3"
+            placeholder="号码"
+            value="{{drafts[item.id].number}}"
+            data-team-id="{{item.id}}"
+            data-field="number"
+            bindinput="onDraftInput"
+          />
+          <input
+            class="ap-name"
+            placeholder="球员姓名"
+            value="{{drafts[item.id].name}}"
+            data-team-id="{{item.id}}"
+            data-field="name"
+            bindinput="onDraftInput"
+          />
+          <picker
+            mode="selector"
+            range="{{positions}}"
+            value="{{drafts[item.id].posIndex || 0}}"
+            data-team-id="{{item.id}}"
+            bindchange="onPosChange"
+          >
+            <view class="ap-pos">{{positions[drafts[item.id].posIndex || 0]}}▾</view>
+          </picker>
+          <view class="ap-btn" data-team-id="{{item.id}}" bindtap="onAddPlayer">添加</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="card empty-state" wx:else>
+    <view class="empty-title">球队库为空</view>
+    <view class="empty-desc">{{isAdmin ? '你可以在上方新建常驻球队，或者恢复内置示例数据体验' : '管理员暂未添加球队信息'}}</view>
+  </view>
+
+  <!-- 本地演示数据管理（仅管理员可见） -->
+  <view class="card" wx:if="{{isAdmin}}">
+    <view class="sec-title">Demo 本地数据管理</view>
+    <view class="sec-desc">当前数据保存在本机微信缓存中，无需配置服务器或付费认证。</view>
+    <view class="tool-actions">
+      <view class="btn-ghost tool-btn" bindtap="onResetSeed">恢复内置演示数据</view>
+      <view class="btn-danger-ghost tool-btn" bindtap="onClearAll">清空全部数据</view>
+    </view>
+  </view>
+
+  <view class="team-modal-mask" wx:if="{{isAdmin && showTeamEditModal}}" bindtap="onCloseTeamEdit">
+    <view class="team-modal" catchtap="noop">
+      <view class="sec-title">编辑球队资料</view>
+      <view class="team-edit-logo-row">
+        <image wx:if="{{teamEditForm.logo && !editLogoFailed}}" class="team-edit-logo" src="{{teamEditForm.logo}}" mode="aspectFill"
+          data-logo="{{teamEditForm.logo}}" data-session="{{editSession}}" binderror="onTeamEditLogoError" />
+        <view wx:else class="team-edit-logo tc-logo-default">默认队徽</view>
+        <view class="team-image-actions">
+          <button class="team-image-button" size="mini" disabled="{{imageBusy}}" bindtap="onChooseTeamLogo">{{imageBusy ? '正在处理图片…' : '选择图片'}}</button>
+          <button class="team-image-clear" size="mini" wx:if="{{teamEditForm.logo || imageBusy}}" bindtap="onClearTeamLogo">清除图片，恢复默认</button>
+        </view>
+      </view>
+      <view class="team-edit-warning" wx:if="{{editLogoWarning}}">{{editLogoWarning}}</view>
+      <view class="team-edit-warning" wx:if="{{editLogoFailed}}">图片加载失败，已显示默认队徽。可重新选图或清除图片。</view>
+      <view class="team-edit-label">球队名称</view>
+      <input class="team-edit-input" value="{{teamEditForm.name}}" maxlength="{{teamNameMaxLength}}" bindinput="onTeamEditInput" placeholder="输入球队名称" />
+      <view class="team-edit-hint">最多 {{teamNameMaxLength}} 个字符，不能与其他球队重名</view>
+      <view class="team-modal-actions">
+        <button class="team-cancel" bindtap="onCloseTeamEdit">取消</button>
+        <button class="team-save" disabled="{{imageBusy}}" bindtap="onSaveTeamEdit">保存资料</button>
+      </view>
+    </view>
+  </view>
+</view>

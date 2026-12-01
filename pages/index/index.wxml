@@ -1,0 +1,148 @@
+<view class="page-wrap">
+  <!-- 顶部战绩看板与新建入口 -->
+  <view class="hero">
+    <view class="hero-top flex-between">
+      <view>
+        <view class="hero-title">球场专业数据记录</view>
+        <view class="hero-sub">比分 · 前后场板 · 命中率 · EFF 效率值</view>
+      </view>
+      <view
+        class="hero-badge {{isAdmin ? 'badge-admin' : 'badge-viewer'}}"
+        bindtap="onSwitchRole"
+      >{{isAdmin ? '👑 管理员 ⇄' : '👤 普通用户 ⇄'}}</view>
+    </view>
+
+    <view class="hero-stats">
+      <view class="stat-pill">
+        <text class="stat-num">{{summary.totalMatches}}</text>
+        <text class="stat-label">记录场次</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-pill">
+        <text class="stat-num">{{summary.liveMatches}}</text>
+        <text class="stat-label">进行中</text>
+      </view>
+      <view class="stat-divider"></view>
+      <view class="stat-pill">
+        <text class="stat-num">{{summary.totalEvents}}</text>
+        <text class="stat-label">累计事件</text>
+      </view>
+    </view>
+
+    <view class="btn-primary hero-cta" wx:if="{{isAdmin}}" bindtap="onNewMatch">
+      + 新建一场比赛
+    </view>
+    <view class="viewer-tip flex-between" wx:else bindtap="onSwitchRole">
+      <text class="vt-text">当前为普通用户模式（仅支持查看战报、赛程与榜单）</text>
+      <text class="vt-link">切管理员 ›</text>
+    </view>
+  </view>
+
+  <view class="container">
+    <!-- 下一场赛程开打预告 -->
+    <view class="card next-sch-card" wx:if="{{nextSchedule}}" bindtap="onGoSchedule">
+      <view class="flex-between nsc-top">
+        <text class="nsc-badge {{nextSchedule.badgeType === 'pending' ? 'nsc-pending' : ''}}">⏰ 赛程预告 · {{nextSchedule.countdownText}}</text>
+        <text class="nsc-more">全部赛程 ›</text>
+      </view>
+      <view class="nsc-teams">
+        {{nextSchedule.homeTeamName}} <text class="nsc-vs">VS</text> {{nextSchedule.awayTeamName}}
+      </view>
+      <view class="nsc-meta">{{nextSchedule.badgeType === 'pending' ? '时间待定' : (nextSchedule.date + ' ' + nextSchedule.time)}} · {{nextSchedule.venue}}</view>
+    </view>
+
+    <!-- 状态筛选 -->
+    <view class="filter-bar">
+      <view
+        class="filter-tab {{filter === 'all' ? 'active' : ''}}"
+        data-filter="all"
+        bindtap="onFilterTap"
+      >全部 ({{summary.totalMatches}})</view>
+      <view
+        class="filter-tab {{filter === 'live' ? 'active' : ''}}"
+        data-filter="live"
+        bindtap="onFilterTap"
+      >进行中 ({{summary.liveMatches}})</view>
+      <view
+        class="filter-tab {{filter === 'finished' ? 'active' : ''}}"
+        data-filter="finished"
+        bindtap="onFilterTap"
+      >已结束</view>
+    </view>
+
+    <!-- 比赛列表 -->
+    <view wx:if="{{filteredMatches.length > 0}}">
+      <view
+        class="card match-card"
+        wx:for="{{filteredMatches}}"
+        wx:key="id"
+        data-id="{{item.id}}"
+        data-status="{{item.status}}"
+        bindtap="onOpenMatch"
+      >
+        <view class="match-header flex-between">
+          <view class="flex-row">
+            <text class="tag {{item.status === 'live' ? 'tag-live' : 'tag-finished'}}">
+              {{item.status === 'live' ? ('进行中 · ' + item.currentQuarter) : '已结束'}}
+            </text>
+            <text class="match-date">{{item.date}}</text>
+          </view>
+          <view
+            wx:if="{{isAdmin}}"
+            class="delete-btn"
+            data-id="{{item.id}}"
+            data-title="{{item.title}}"
+            catchtap="onDeleteMatch"
+          >删除</view>
+        </view>
+
+        <view class="match-title" wx:if="{{item.title}}">{{item.title}}</view>
+
+        <view class="scoreboard">
+          <view class="team-col">
+            <text class="team-name">{{item.homeName}}</text>
+            <text class="team-tag">主队</text>
+          </view>
+          <view class="score-center">
+            <text class="score-num {{item.winnerSide === 'home' ? 'win' : ''}}">{{item.homeScore}}</text>
+            <text class="score-colon">:</text>
+            <text class="score-num {{item.winnerSide === 'away' ? 'win' : ''}}">{{item.awayScore}}</text>
+          </view>
+          <view class="team-col team-col-right">
+            <text class="team-name">{{item.awayName}}</text>
+            <text class="team-tag">客队</text>
+          </view>
+        </view>
+
+        <view class="quarter-strip">{{item.quarterSummary}}</view>
+
+        <view class="mvp-bar flex-between" wx:if="{{item.mvp && item.totalEvents > 0}}">
+          <view class="mvp-info flex-row">
+            <text class="tag tag-mvp">MVP</text>
+            <text class="mvp-name">#{{item.mvp.number}} {{item.mvp.name}}</text>
+            <text class="mvp-line">{{item.mvp.pts}}分 {{item.mvp.reb}}板 {{item.mvp.ast}}助 · EFF {{item.mvp.eff}}</text>
+          </view>
+        </view>
+
+        <view class="match-footer flex-between">
+          <text class="muted-small">共 {{item.totalEvents}} 条技术统计</text>
+          <view class="flex-row">
+            <text
+              wx:if="{{item.status === 'live' && isAdmin}}"
+              class="link-secondary"
+              data-id="{{item.id}}"
+              catchtap="onViewDetail"
+            >数据表</text>
+            <text class="link-primary">{{item.status === 'live' ? (isAdmin ? '继续记分 ›' : '查看实时数据 ›') : '查看战报 ›'}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 空状态 -->
+    <view class="card empty-state" wx:else>
+      <view class="empty-title">暂无比赛记录</view>
+      <view class="empty-desc">{{isAdmin ? '点击上方「+ 新建一场比赛」，立即开始记录球场数据' : '管理员暂未发布比赛记录，稍后再来看看'}}</view>
+    </view>
+  </view>
+</view>

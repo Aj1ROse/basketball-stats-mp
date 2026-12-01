@@ -1,0 +1,206 @@
+<view class="schedule-page">
+  <!-- 顶部深色焦点赛程头图 -->
+  <view class="sch-hero">
+    <view class="flex-between">
+      <view>
+        <view class="sch-title">赛程安排</view>
+        <view class="sch-sub">一目了然查看多久开打、对阵球队与场地</view>
+      </view>
+      <view class="add-top-btn" wx:if="{{isAdmin}}" bindtap="onOpenCreateModal">+ 新增赛程</view>
+      <view class="role-pill" wx:else bindtap="onSwitchRole">👤 只读 ⇄</view>
+    </view>
+
+    <!-- 下一场焦点倒计时卡 -->
+    <view class="next-card" wx:if="{{nextGame}}">
+      <view class="flex-between next-top">
+        <text class="next-tag">下一场焦点战</text>
+        <text class="next-cd {{nextGame.badgeType === 'pending' ? 'next-cd-pending' : ''}}">{{nextGame.countdownText}}</text>
+      </view>
+      <view class="next-teams">
+        <text class="nt-name">{{nextGame.homeTeamName}}</text>
+        <text class="nt-vs">VS</text>
+        <text class="nt-name">{{nextGame.awayTeamName}}</text>
+      </view>
+      <view class="next-meta flex-between">
+        <text class="nm-text">🕒 {{nextGame.badgeType === 'pending' ? '时间待定' : (nextGame.date + ' ' + nextGame.time)}} · 📍 {{nextGame.venue}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="container">
+    <!-- 状态筛选 -->
+    <view class="filter-bar">
+      <view
+        class="filter-tab {{filter === 'upcoming' ? 'active' : ''}}"
+        data-filter="upcoming"
+        bindtap="onFilterTap"
+      >未开赛 ({{counts.upcoming}})</view>
+      <view
+        class="filter-tab {{filter === 'all' ? 'active' : ''}}"
+        data-filter="all"
+        bindtap="onFilterTap"
+      >全部 ({{counts.all}})</view>
+      <view
+        class="filter-tab {{filter === 'started' ? 'active' : ''}}"
+        data-filter="started"
+        bindtap="onFilterTap"
+      >已开打 ({{counts.started}})</view>
+    </view>
+
+    <!-- 赛程卡片列表 -->
+    <view wx:if="{{filteredSchedules.length > 0}}">
+      <view class="card sch-card" wx:for="{{filteredSchedules}}" wx:key="id">
+        <view class="flex-between sch-card-head">
+          <view class="cd-pill pill-{{item.badgeType}}">{{item.countdownText}}</view>
+          <text class="sch-datetime">{{item.badgeType === 'pending' ? '时间待定' : (item.date + ' ' + item.time)}}</text>
+        </view>
+
+        <view class="sch-match-title">{{item.title}}</view>
+
+        <view class="matchup-box">
+          <view class="mu-team">
+            <text class="mu-role">主队</text>
+            <text class="mu-name">{{item.homeTeamName}}</text>
+          </view>
+          <view class="mu-vs">VS</view>
+          <view class="mu-team mu-right">
+            <text class="mu-role">客队</text>
+            <text class="mu-name">{{item.awayTeamName}}</text>
+          </view>
+        </view>
+
+        <view class="sch-info-lines">
+          <view class="info-line">📍 场馆：{{item.venue}}</view>
+          <view class="info-line note-line" wx:if="{{item.note}}">📝 备注：{{item.note}}</view>
+        </view>
+
+        <view class="sch-actions flex-between" wx:if="{{isAdmin || item.status === 'started'}}">
+          <view class="flex-row act-left">
+            <text
+              wx:if="{{isAdmin && item.status !== 'started'}}"
+              class="text-act"
+              data-id="{{item.id}}"
+              bindtap="onOpenEditModal"
+            >编辑</text>
+            <text
+              wx:if="{{isAdmin}}"
+              class="text-act del"
+              data-id="{{item.id}}"
+              data-title="{{item.title}}"
+              bindtap="onDeleteSchedule"
+            >删除</text>
+            <text wx:if="{{!isAdmin}}" class="readonly-hint">比赛已开打</text>
+          </view>
+
+          <view
+            wx:if="{{isAdmin && item.status !== 'started'}}"
+            class="start-btn"
+            data-id="{{item.id}}"
+            bindtap="onStartFromSchedule"
+          >🏀 一键开赛记分</view>
+          <view
+            wx:elif="{{item.status === 'started'}}"
+            class="linked-btn"
+            data-match-id="{{item.matchId}}"
+            bindtap="onOpenLinkedMatch"
+          >查看关联比赛 ›</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card empty-state" wx:else>
+      <view class="empty-title">暂无赛程安排</view>
+      <view class="empty-desc">{{isAdmin ? '点击右上角「+ 新增赛程」排一场球局，提前通知大家开打时间' : '管理员暂未发布赛程，请留意后续通知'}}</view>
+    </view>
+  </view>
+
+  <!-- 新增 / 编辑赛程弹窗 -->
+  <view class="modal-mask" wx:if="{{showFormModal}}" bindtap="onCloseFormModal">
+    <view class="modal-box" catchtap="noop">
+      <view class="modal-title">{{editingId ? '编辑赛程安排' : '新增赛程安排'}}</view>
+
+      <scroll-view scroll-y="true" class="modal-scroll">
+        <view class="f-group">
+          <text class="f-label">赛事名称</text>
+          <input
+            class="f-input"
+            placeholder="选填，如：周末约战第3轮"
+            value="{{form.title}}"
+            data-field="title"
+            bindinput="onFormInput"
+          />
+        </view>
+
+        <view class="f-row-2">
+          <view class="f-col">
+            <text class="f-label">开赛日期</text>
+            <picker mode="date" value="{{form.date}}" bindchange="onDateChange">
+              <view class="f-picker">{{form.date || '选择日期'}} ▾</view>
+            </picker>
+          </view>
+          <view class="f-col">
+            <text class="f-label">开赛时间</text>
+            <picker mode="time" value="{{form.time}}" bindchange="onTimeChange">
+              <view class="f-picker">{{form.time || '19:30'}} ▾</view>
+            </picker>
+          </view>
+        </view>
+
+        <view class="f-group">
+          <view class="flex-between">
+            <text class="f-label">主队名称</text>
+            <text class="pick-link" data-side="home" bindtap="onPickRosterTeam">从球队库选择</text>
+          </view>
+          <input
+            class="f-input"
+            placeholder="输入或选择主队"
+            value="{{form.homeTeamName}}"
+            data-field="homeTeamName"
+            bindinput="onFormInput"
+          />
+        </view>
+
+        <view class="f-group">
+          <view class="flex-between">
+            <text class="f-label">客队名称</text>
+            <text class="pick-link" data-side="away" bindtap="onPickRosterTeam">从球队库选择</text>
+          </view>
+          <input
+            class="f-input"
+            placeholder="输入或选择客队"
+            value="{{form.awayTeamName}}"
+            data-field="awayTeamName"
+            bindinput="onFormInput"
+          />
+        </view>
+
+        <view class="f-group">
+          <text class="f-label">比赛场馆 / 地点</text>
+          <input
+            class="f-input"
+            placeholder="如：奥体中心室内篮球馆 2号场"
+            value="{{form.venue}}"
+            data-field="venue"
+            bindinput="onFormInput"
+          />
+        </view>
+
+        <view class="f-group">
+          <text class="f-label">赛前备注</text>
+          <input
+            class="f-input"
+            placeholder="选填，如：主队穿深色球衣、提前热身"
+            value="{{form.note}}"
+            data-field="note"
+            bindinput="onFormInput"
+          />
+        </view>
+      </scroll-view>
+
+      <view class="modal-actions">
+        <view class="btn-ghost m-btn" bindtap="onCloseFormModal">取消</view>
+        <view class="btn-primary m-btn" bindtap="onSaveSchedule">保存赛程</view>
+      </view>
+    </view>
+  </view>
+</view>

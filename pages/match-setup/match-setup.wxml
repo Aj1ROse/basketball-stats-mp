@@ -1,0 +1,139 @@
+<view class="container setup-page">
+  <!-- 比赛基础信息 -->
+  <view class="card">
+    <view class="section-title">比赛信息</view>
+    <view class="form-row">
+      <text class="form-label">赛事名称</text>
+      <input
+        class="form-input"
+        placeholder="选填，如：周五晚灯光场"
+        value="{{title}}"
+        bindinput="onTitleInput"
+      />
+    </view>
+    <view class="form-row">
+      <text class="form-label">比赛日期</text>
+      <picker mode="date" value="{{date}}" bindchange="onDateChange" class="picker-wrap">
+        <view class="picker-val">{{date}} ▾</view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- 主队配置 -->
+  <view class="card">
+    <view class="team-header flex-between">
+      <view class="flex-row">
+        <view class="dot dot-home"></view>
+        <text class="section-title no-margin">主队阵容 ({{homeTeam.players.length}}人)</text>
+      </view>
+      <view class="flex-row gap-sm">
+        <text class="mini-btn" data-side="home" bindtap="onImportTeam">从球队库导入</text>
+        <text class="mini-btn-ghost" data-side="home" bindtap="onQuickFill">速填5人</text>
+      </view>
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">主队名称</text>
+      <input
+        class="form-input"
+        placeholder="输入主队名称"
+        value="{{homeTeam.name}}"
+        data-side="home"
+        bindinput="onTeamNameInput"
+      />
+    </view>
+
+    <view class="player-chips" wx:if="{{homeTeam.players.length > 0}}">
+      <view class="player-chip" wx:for="{{homeTeam.players}}" wx:key="id">
+        <text class="chip-num">#{{item.number}}</text>
+        <text class="chip-name">{{item.name}}</text>
+        <text class="chip-del" data-side="home" data-id="{{item.id}}" bindtap="onRemovePlayer">×</text>
+      </view>
+    </view>
+    <view class="empty-hint" wx:else>暂未添加球员，可在下方快速录入或一键导入</view>
+
+    <view class="add-row">
+      <input
+        class="input-num"
+        type="number"
+        maxlength="3"
+        placeholder="号码"
+        value="{{homeDraft.number}}"
+        data-side="home"
+        data-field="number"
+        bindinput="onDraftInput"
+      />
+      <input
+        class="input-name"
+        placeholder="球员姓名（可只填号码）"
+        value="{{homeDraft.name}}"
+        data-side="home"
+        data-field="name"
+        bindinput="onDraftInput"
+      />
+      <view class="add-btn" data-side="home" bindtap="onAddPlayer">+添加</view>
+    </view>
+  </view>
+
+  <!-- 客队配置 -->
+  <view class="card">
+    <view class="team-header flex-between">
+      <view class="flex-row">
+        <view class="dot dot-away"></view>
+        <text class="section-title no-margin">客队阵容 ({{awayTeam.players.length}}人)</text>
+      </view>
+      <view class="flex-row gap-sm">
+        <text class="mini-btn" data-side="away" bindtap="onImportTeam">从球队库导入</text>
+        <text class="mini-btn-ghost" data-side="away" bindtap="onQuickFill">速填5人</text>
+      </view>
+    </view>
+
+    <view class="form-row">
+      <text class="form-label">客队名称</text>
+      <input
+        class="form-input"
+        placeholder="输入客队名称"
+        value="{{awayTeam.name}}"
+        data-side="away"
+        bindinput="onTeamNameInput"
+      />
+    </view>
+
+    <view class="player-chips" wx:if="{{awayTeam.players.length > 0}}">
+      <view class="player-chip away-chip" wx:for="{{awayTeam.players}}" wx:key="id">
+        <text class="chip-num away-num">#{{item.number}}</text>
+        <text class="chip-name">{{item.name}}</text>
+        <text class="chip-del" data-side="away" data-id="{{item.id}}" bindtap="onRemovePlayer">×</text>
+      </view>
+    </view>
+    <view class="empty-hint" wx:else>暂未添加球员，可在下方快速录入或一键导入</view>
+
+    <view class="add-row">
+      <input
+        class="input-num"
+        type="number"
+        maxlength="3"
+        placeholder="号码"
+        value="{{awayDraft.number}}"
+        data-side="away"
+        data-field="number"
+        bindinput="onDraftInput"
+      />
+      <input
+        class="input-name"
+        placeholder="球员姓名（可只填号码）"
+        value="{{awayDraft.name}}"
+        data-side="away"
+        data-field="name"
+        bindinput="onDraftInput"
+      />
+      <view class="add-btn away-add" data-side="away" bindtap="onAddPlayer">+添加</view>
+    </view>
+  </view>
+
+  <view class="bottom-spacer"></view>
+</view>
+
+<view class="sticky-footer">
+  <view class="btn-primary" bindtap="onStartMatch">开始比赛记分</view>
+</view>
