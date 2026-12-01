@@ -2175,4 +2175,7 @@ v2Regression('V2 match staff storage: trim/deduplicate on reads and writes, reje
   assert.deepStrictEqual(storage.getMatches()[0].referees, ['C']);
 });
 
-console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${regressionGroups - originalRegressionGroups} V2 groups = ${7 + regressionGroups} total groups) ---`);
+// Keep the original 88 groups, then execute the style:v2 cascade gate over every button.
+const layoutAudit = require('./layout-support').staticGate(rootDir);
+console.log(`✓ Layout A: high-specificity reset, ${layoutAudit.length} WXML buttons in both injection orders, and app-root containment`);
+console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${regressionGroups - originalRegressionGroups} V2 groups + 1 layout group = ${8 + regressionGroups} total groups) ---`);

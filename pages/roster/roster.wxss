@@ -388,19 +388,19 @@
   min-width: 0;
 }
 
-.team-image-button,
-.team-image-clear {
+.app-root button.team-image-button,
+.app-root button.team-image-clear {
   display: block;
   margin: 0;
   padding: 12rpx 16rpx;
   line-height: 1.5;
-  white-space: normal;
+  white-space: nowrap;
   font-size: 24rpx;
   background: var(--brand-soft-bg);
   color: var(--brand-fg);
 }
 
-.team-image-clear {
+.app-root button.team-image-clear {
   margin-top: 10rpx;
   background: var(--neg-bg);
   color: var(--neg-fg);
@@ -445,8 +445,8 @@
   margin-top: 32rpx;
 }
 
-.team-cancel,
-.team-save {
+.app-root button.team-cancel,
+.app-root button.team-save {
   flex: 1;
   margin: 0;
   line-height: 1.5;
@@ -467,8 +467,8 @@
   color: var(--on-brand);
 }
 
-.team-save[disabled],
-.team-image-button[disabled] {
+.app-root button.team-save[disabled],
+.app-root button.team-image-button[disabled] {
   background: var(--bg-subtle);
   color: var(--text-tertiary);
 }

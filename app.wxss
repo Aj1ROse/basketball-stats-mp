@@ -1,5 +1,5 @@
 /* 主题 Token：品牌与原生壳层色保留交接值；可读前景见开发报告。 */
-page, .theme-v1 {
+.theme-v1 {
   --bg-page: #0A0F18;
   --bg-card: #111927;
   --bg-card-grad: linear-gradient(180deg, #111927 0%, #0D1420 100%);
@@ -191,8 +191,12 @@ page, .theme-v1 {
   --theme-icon: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkY1QTFGIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI0LjIiLz48cGF0aCBkPSJNMTIgMi41djIuNE0xMiAxOS4xdjIuNE0yLjUgMTJoMi40TTE5LjEgMTJoMi40TTUuMyA1LjNsMS43IDEuN00xNyAxN2wxLjcgMS43TTE4LjcgNS4zTDE3IDdNNyAxN2wtMS43IDEuNyIvPjwvc3ZnPg==");
 }
 
-page { background-color: var(--bg-page); }
+/* page 无法继承子视图的主题变量。原生壳层由 theme.js 同步；CSS 底层用亮白
+   兜底，暗色由铺满视口的 V1 根视图绘制，避免 V2 边缘露出 V1 暗底。 */
+page { background-color: var(--bg-page, #F5F5F7); }
 .app-root {
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
   background-color: var(--bg-page);
   color: var(--text-primary);
@@ -200,12 +204,32 @@ page { background-color: var(--bg-page); }
   font-size: 28rpx;
   line-height: 1.45;
   box-sizing: border-box;
+  overflow-x: hidden;
   transition: background-color .2s ease, color .2s ease;
 }
 .theme-safe-row { padding-right: 96rpx; min-height: 72rpx; }
 .input-placeholder { color: var(--text-weak); }
 input { color: var(--text-primary); caret-color: var(--brand-fg); min-width: 0; }
-button::after { border-color: var(--border-strong); }
+/* (0,2,1) 胜过 style:v2 的 button:not([size='mini']) (0,1,1)。
+   业务原生按钮统一使用 .app-root button.类 (0,2,1)，后置规则自然覆盖，
+   无需 !important。不能依赖裁切隐藏 184px 默认宽度。 */
+.app-root button:not([size='mini']), .app-root button[size='mini'] {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  border-radius: 0;
+  white-space: nowrap;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.app-root button::after { border: 0; }
 .theme-toggle {
   position: fixed; top: 20rpx; right: 24rpx; z-index: 1000;
   width: 72rpx; height: 72rpx;
@@ -230,6 +254,10 @@ view, text, scroll-view, input, button {
 }
 
 .container {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
   padding: 24rpx;
   padding-bottom: 48rpx;
 }
@@ -262,7 +290,7 @@ view, text, scroll-view, input, button {
   flex-direction: column;
 }
 
-.btn-primary {
+.btn-primary, .app-root button.btn-primary {
   background: var(--brand-fill);
   color: var(--on-brand);
   font-weight: 600;
@@ -278,7 +306,7 @@ view, text, scroll-view, input, button {
   transform: scale(0.99);
 }
 
-.btn-dark {
+.btn-dark, .app-root button.btn-dark {
   background: var(--text-primary);
   color: var(--text-inverse);
   font-weight: 600;
@@ -288,7 +316,7 @@ view, text, scroll-view, input, button {
   font-size: 28rpx;
 }
 
-.btn-ghost {
+.btn-ghost, .app-root button.btn-ghost {
   background: var(--bg-subtle);
   color: var(--text-secondary);
   font-weight: 500;
@@ -343,6 +371,18 @@ view, text, scroll-view, input, button {
 .empty-desc {
   font-size: 26rpx;
   color: var(--text-weak);
+}
+
+/* 页面边界与横排内容的可收缩尺寸，不裁切按钮。 */
+.page-wrap, .schedule-page, .lb-page, .roster-page, .setup-page,
+.live-page, .detail-page, .profile-page {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+.flex-row > view, .flex-row > text, .flex-between > view, .flex-between > text {
+  min-width: 0;
 }
 
 /* 用户减少动态效果时保持可见的即时状态切换。 */

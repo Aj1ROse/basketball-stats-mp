@@ -358,6 +358,7 @@
 
 .f-col {
   flex: 1;
+  min-width: 0;
 }
 
 .f-picker {
@@ -401,7 +402,7 @@
 .staff-remove { font-size: 29rpx; padding: 0 5rpx; color: var(--text-tertiary); }
 .staff-add { display: flex; gap: 10rpx; margin-top: 14rpx; }
 .staff-add .f-input { flex: 1; min-width: 0; height: 62rpx; }
-.staff-add-btn { margin: 0; padding: 0 20rpx; line-height: 62rpx; font-size: 23rpx; background: var(--brand-fill); color: var(--on-brand); border-radius: var(--radius-sm); }
-.staff-add-btn[disabled] { background: var(--bg-subtle); color: var(--text-tertiary); }
+.app-root button.staff-add-btn { margin: 0; padding: 0 20rpx; line-height: 62rpx; font-size: 23rpx; background: var(--brand-fill); color: var(--on-brand); border-radius: var(--radius-sm); }
+.app-root button.staff-add-btn[disabled] { background: var(--bg-subtle); color: var(--text-tertiary); }
 .staff-limit { display: block; color: var(--text-tertiary); font-size: 20rpx; margin-top: 10rpx; }
 .full { color: var(--pf-fg); }

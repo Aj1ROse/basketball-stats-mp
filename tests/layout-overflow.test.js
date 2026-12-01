@@ -1,0 +1,229 @@
+#!/usr/bin/env node
+// Real Chromium/CDP layout gate, no npm packages, network resources or hand-drawn layout.
+// Usage: node tests/layout-overflow.test.js --out /absolute/evidence/after
+// Baseline: add --root /outside/repo/original-0db9cd0 --only match-live:manual
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const assert = require('assert');
+const { spawn, execFileSync } = require('child_process');
+const { DEFAULTS, ADAPTER, read, fixture, auditButtons } = require('./layout-support');
+const args = process.argv.slice(2);
+const option = (key, fallback) => args.includes(key) ? args[args.indexOf(key) + 1] : fallback;
+const root = path.resolve(option('--root', path.join(__dirname, '..')));
+const out = path.resolve(option('--out', path.join(os.tmpdir(), 'cuit-layout-' + Date.now())));
+if (out === root || out.startsWith(root + path.sep)) throw new Error('--out must be outside the project');
+fs.mkdirSync(out, { recursive: true });
+const pages = JSON.parse(read(root, 'app.json')).pages.map(r => r.split('/')[1]);
+const variants = {
+  index: ['base', 'long', 'empty'], schedule: ['base', 'staff', 'staff-full', 'empty'],
+  leaderboard: ['base', 'long', 'modal', 'empty'], roster: ['base', 'expanded', 'long', 'logo', 'logo-busy', 'empty'],
+  'match-setup': ['base', 'long', 'empty'],
+  'match-live': ['manual', 'idle', 'running', 'foul', 'ban', 'expired', 'sub', 'sub-add', 'sub-long', 'long', 'timeout', 'overtime'],
+  'match-detail': ['base', 'long'], 'player-profile': ['base', 'long', 'edit', 'empty']
+};
+function detectBrowser() {
+  const candidates = [process.env.CHROME_BIN, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
+  for (const file of candidates) if (fs.existsSync(file)) return file;
+  for (const name of ['chromium', 'google-chrome', 'chromium-browser', 'msedge']) { try { return execFileSync('which', [name], { encoding: 'utf8' }).trim(); } catch {} }
+  throw new Error('No Chrome/Chromium found; set CHROME_BIN');
+}
+function launch(browser, profile) {
+  const log = fs.openSync(path.join(out, 'chromium.log'), 'w');
+  const child = spawn(browser, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--disable-background-networking', '--no-first-run', '--no-default-browser-check', '--remote-debugging-pipe', '--user-data-dir=' + profile, 'about:blank'], { stdio: ['ignore', 'ignore', log, 'pipe', 'pipe'] });
+  let serial = 0, buffer = '', pending = new Map();
+  child.stdio[4].on('data', chunk => { buffer += chunk.toString(); let end; while ((end = buffer.indexOf('\0')) >= 0) { const part = buffer.slice(0, end); buffer = buffer.slice(end + 1); if (!part) continue; const m = JSON.parse(part); const p = pending.get(m.id); if (p) { pending.delete(m.id); clearTimeout(p.timer); m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result); } } });
+  child.on('exit', code => { for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error('Chromium exited ' + code)); } pending.clear(); });
+  function send(method, params = {}, sessionId) { return new Promise((resolve, reject) => { const id = ++serial, timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout ' + method)); }, 20000); pending.set(id, { resolve, reject, timer }); child.stdio[3].write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0'); }); }
+  return { child, send };
+}
+function measure() {
+  const width = innerWidth, errors = [], boxes = [];
+  const rect = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+  function paintedRect(e) {
+    const r = rect(e);
+    // Scroll-view children outside the scrollport are not painted controls. Their
+    // original geometry is still recorded whenever even partially visible.
+    for (let p = e.parentElement; p; p = p.parentElement) if (p.tagName === 'SCROLL-VIEW') {
+      const b = rect(p); r.top = Math.max(r.top, b.top); r.bottom = Math.min(r.bottom, b.bottom);
+      r.left = Math.max(r.left, b.left); r.right = Math.min(r.right, b.right);
+    }
+    return r;
+  }
+  const visible = e => { const r = paintedRect(e), s = getComputedStyle(e); return r.right > r.left && r.bottom > r.top && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5;
+  const nativeButtons = [...document.querySelectorAll('button')].filter(visible);
+  const cards = [...document.querySelectorAll('.card,.board,.section-box,.player-card,.sub-chip,.next-card,.mvp-card,.log-card,.modal-box,.player-modal,.team-modal')].filter(visible);
+  const controls = [...document.querySelectorAll('[data-handler]')].filter(e => visible(e) && !e.querySelector('[data-handler]') && !e.closest('scroll-view[data-scroll="x"]'));
+  for (const e of new Set([...nativeButtons, ...cards, ...controls])) {
+    const r = rect(e), s = getComputedStyle(e), item = { tag: e.tagName, class: e.className, text: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 100), ...r };
+    if (e.tagName === 'BUTTON') {
+      item.computed = Object.fromEntries(['width', 'minWidth', 'maxWidth', 'marginLeft', 'marginRight', 'paddingLeft', 'paddingRight', 'fontSize', 'fontWeight', 'lineHeight', 'whiteSpace', 'boxSizing', 'backgroundColor'].map(k => [k, s[k]]));
+      if (e.scrollWidth > e.clientWidth + 1) errors.push('button content clipped: ' + e.className);
+      const range = document.createRange(); range.selectNodeContents(e);
+      const lines = [...range.getClientRects()].filter(x => x.width > 0 && x.height > 0);
+      if (new Set(lines.map(x => Math.round(x.top))).size > 1) errors.push('button text wraps: ' + e.className);
+      if (s.whiteSpace !== 'nowrap') errors.push('button has no nowrap: ' + e.className);
+      if (e.disabled) {
+        const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--bg-subtle);color:var(--text-tertiary)'; e.parentElement.append(probe);
+        const expected = getComputedStyle(probe);
+        if (s.backgroundColor !== expected.backgroundColor || s.color !== expected.color || s.backgroundImage !== 'none') errors.push('disabled business style lost: ' + e.className);
+        probe.remove();
+      }
+    }
+    if (r.left < -.5 || r.right > width + .5) errors.push('rect outside viewport: ' + e.className + ' [' + r.left + ',' + r.right + ']');
+    boxes.push(item);
+  }
+  for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
+    const a = controls[i], b = controls[j];
+    // Modal occlusion is intentional. Validate controls within each layer, not behind it.
+    if (!!a.closest('.modal-mask,.team-modal-mask') !== !!b.closest('.modal-mask,.team-modal-mask')) continue;
+    if (!!a.closest('.sticky-footer,.sticky-actions') !== !!b.closest('.sticky-footer,.sticky-actions')) continue;
+    if (overlap(paintedRect(a), paintedRect(b))) errors.push('controls overlap: ' + a.className + ' / ' + b.className);
+  }
+  const htmlWidth = document.documentElement.scrollWidth;
+  if (htmlWidth > width) errors.push('document overflow: ' + htmlWidth + ' > ' + width);
+  const core = document.querySelector('.action-panel');
+  let coreRect;
+  if (core) {
+    coreRect = rect(core);
+    if ([375, 390].includes(width) && coreRect.bottom > innerHeight + .5) errors.push('core below visible area: ' + coreRect.bottom + ' > ' + innerHeight);
+    for (const selector of ['.clock-row', '.timeout-row', '.roster-head', '.player-grid', '.shot-grid', '.other-grid']) {
+      const e = document.querySelector(selector), children = [...e.children].filter(visible);
+      for (let i = 0; i < children.length; i++) for (let j = i + 1; j < children.length; j++) if (overlap(rect(children[i]), rect(children[j]))) errors.push('core siblings overlap: ' + selector);
+      // Check text ink too: min-width:0 must not merely conceal overflowing labels.
+      for (const t of e.querySelectorAll('text')) if (visible(t) && !t.children.length && !t.closest('.roster-summary')) {
+        const r = document.createRange(); r.selectNodeContents(t); const ink = r.getBoundingClientRect(), parent = rect(t.parentElement);
+        if (ink.left < parent.left - 1 || ink.right > parent.right + 1) errors.push('core text exceeds parent: ' + t.className);
+      }
+    }
+    if (document.querySelectorAll('.act-btn').length !== 13) errors.push('13 event keys missing');
+  }
+  const app = document.querySelector('.app-root'), page = document.querySelector('page');
+  const backgrounds = { root: getComputedStyle(app).backgroundColor, page: getComputedStyle(page).backgroundColor };
+  if (app.classList.contains('theme-v2') && backgrounds.page !== backgrounds.root) errors.push('V2 page base differs from root: ' + JSON.stringify(backgrounds));
+  // Measure again with every clipping ancestor opened: safety must come from geometry.
+  const clipped = [...document.querySelectorAll('*')].filter(e => ['hidden', 'clip'].includes(getComputedStyle(e).overflowX) && !e.closest('scroll-view[data-scroll="x"]'));
+  const saved = clipped.map(e => [e, e.getAttribute('style')]);
+  clipped.forEach(e => e.style.setProperty('overflow-x', 'visible', 'important'));
+  const unclippedButtons = nativeButtons.map(e => ({ class: e.className, ...rect(e) }));
+  for (const b of unclippedButtons) if (b.left < -.5 || b.right > width + .5) errors.push('button only safe through clipping: ' + b.class);
+  saved.forEach(([e, style]) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style));
+  return { viewportWidth: width, viewportHeight: innerHeight, scrollWidth: htmlWidth, backgrounds, core: coreRect, boxes, unclippedButtons, errors: [...new Set(errors)] };
+}
+async function main() {
+  const browser = detectBrowser(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cuit-chrome-'));
+  const { child, send } = launch(browser, profile);
+  const results = [], manifest = { startedAt: new Date().toISOString(), root, node: process.version, browser, command: process.argv, adapter: 'Real WXML/production Page VM; view/text/picker/scroll-view semantics only; no wx native UI or physical device claims', scenarios: [] };
+  try {
+    manifest.browserVersion = await send('Browser.getVersion');
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const cdp = (method, params) => send(method, params, sessionId);
+    await cdp('Page.enable'); await cdp('Runtime.enable');
+    async function evaluate(expression) { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails)); return r.result.value; }
+    const only = option('--only', '');
+    const widths = only ? [375] : [320, 375, 390, 414];
+    for (const page of pages) for (const variant of variants[page]) {
+      if (only && only !== page + ':' + variant) continue;
+      for (const width of widths) for (const theme of ['theme-v1', 'theme-v2']) for (const order of ['before', 'after']) {
+        const height = width === 390 ? 756 : 724;
+        const id = `${page}-${variant}-${width}-${theme}-${order}`;
+        const f = fixture(root, page, variant, theme);
+        const css = (read(root, 'app.wxss') + '\n' + read(root, f.route + '.wxss')).replace(/(-?\d*\.?\d+)rpx\b/g, (_, n) => Number(n) * width / 750 + 'px');
+        const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${ADAPTER}</style>${order === 'before' ? `<style>${DEFAULTS}</style>` : ''}<style>${css}</style>${order === 'after' ? `<style>${DEFAULTS}</style>` : ''}</head><body><page>${f.html}</page></body></html>`;
+        // A fixed CSS viewport prevents mobile auto-shrink from enlarging innerWidth
+        // to the overflowing content and accidentally turning the regression green.
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await evaluate(`document.open();document.write(${JSON.stringify(html)});document.close();`);
+        await evaluate('document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))');
+        const measurements = await evaluate('(' + measure.toString() + ')()');
+        const result = { id, page, variant, width, theme, order, ...measurements, scrollProbes: [] };
+        // Visit every vertical scrollport so offscreen staff/image controls also
+        // receive rect, nowrap, disabled and collision assertions in a visible state.
+        const ports = await evaluate(`Array.from(document.querySelectorAll('scroll-view[data-scroll="y"],.modal-box,.team-modal,.player-modal')).map((e,i)=>{e.dataset.probe=i;return {i,extent:e.scrollHeight-e.clientHeight,step:Math.max(1,e.clientHeight*.75)}}).filter(p=>p.extent>1)`);
+        for (const port of ports) {
+          for (let top = Math.min(port.step, port.extent); top <= port.extent; top = Math.min(top + port.step, port.extent)) {
+            await evaluate(`document.querySelector('[data-probe="${port.i}"]').scrollTop=${top}`);
+            const m = await evaluate('(' + measure.toString() + ')()');
+            result.scrollProbes.push({ port: port.i, scrollTop: top, ...m });
+            result.errors.push(...m.errors.map(e => `scrollport ${port.i}@${top}: ${e}`));
+            if (top === port.extent) break;
+          }
+          await evaluate(`document.querySelector('[data-probe="${port.i}"]').scrollTop=0`);
+        }
+        // CDP pointer clicks select real WXML controls. Bridge their handler/dataset
+        // to the unchanged production Page VM, then render its actual next state.
+        result.interactions = [];
+        if (!only && width === 375 && order === 'after' && ((page === 'match-live' && variant === 'manual') || (page === 'roster' && variant === 'base') || (page === 'schedule' && variant === 'staff'))) {
+          await evaluate(`document.addEventListener('click',e=>{const t=e.target.closest('[data-handler]');if(t&&!t.disabled)window.__action={handler:t.dataset.handler,dataset:{...t.dataset}}});`);
+          async function click(selector, verify) {
+            const point = await evaluate(`(()=>{window.__action=null;const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing click target');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+            await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...point });
+            await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...point });
+            const action = await evaluate('window.__action'); assert.ok(action, 'Pointer click did not reach ' + selector);
+            const data = f.dispatch(action); verify(data);
+            await evaluate(`document.querySelector('page').innerHTML=${JSON.stringify(f.html)};window.scrollTo(0,0)`);
+            const m = await evaluate('(' + measure.toString() + ')()');
+            result.interactions.push({ selector, action, data, measurements: m });
+            result.errors.push(...m.errors.map(e => 'after ' + action.handler + ': ' + e));
+          }
+          if (page === 'match-live') {
+            await click('.clock-start', d => assert.strictEqual(d.match.clock.running, true));
+            await click('.clock-stop', d => assert.strictEqual(d.match.clock.pauseReason, 'manual'));
+            await click('.sub-btn', d => assert.strictEqual(d.showSubModal, true));
+            await click('[data-handler="onPickSubOut"]', d => assert.ok(d.subOutId));
+            await click('[data-handler="onPickSubIn"]', d => assert.ok(d.subInId));
+            await click('button.modal-btn', d => assert.strictEqual(d.showSubModal, false));
+          } else if (page === 'roster') {
+            await click('.tc-head', d => assert.strictEqual(d.teams[0].expanded, true));
+            await click('.tc-head', d => assert.strictEqual(d.teams[0].expanded, false));
+            await click('.tc-edit', d => assert.strictEqual(d.showTeamEditModal, true));
+            await click('.team-cancel', d => assert.strictEqual(d.showTeamEditModal, false));
+          } else {
+            f.dispatch({ handler: 'onStaffInput', dataset: { kind: 'referees' }, detail: { value: '布局测试裁判' } });
+            await click('.staff-add-btn', d => assert.strictEqual(d.form.referees.length, 1));
+          }
+          // Restore the original scenario for the canonical screenshot.
+          await evaluate(`document.querySelector('page').innerHTML=${JSON.stringify(fixture(root, page, variant, theme).html)};window.scrollTo(0,0)`);
+        }
+        results.push(result); manifest.scenarios.push({ id, data: fixture(root, page, variant, theme).data, native: f.native });
+        fs.writeFileSync(path.join(out, 'measurements.json'), JSON.stringify(results, null, 2));
+        const base = variant === 'base' || page === 'match-live' && variant === 'manual';
+        if (width === 375 && order === 'after' && ((base && theme === 'theme-v2') || page === 'match-live' && variant === 'manual')) {
+          const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+          fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.png`), Buffer.from(shot.data, 'base64'));
+          fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.html`), html);
+        }
+        if (result.errors.length && !fs.existsSync(path.join(out, id + '.png'))) {
+          const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(path.join(out, id + '.png'), Buffer.from(shot.data, 'base64'));
+        }
+        console.log(`${result.errors.length ? 'FAIL' : 'PASS'} ${id} scroll=${measurements.scrollWidth} core=${measurements.core?.bottom ?? '-'} probes=${result.scrollProbes.length} ${result.errors.join('; ')}`);
+      }
+    }
+    if (!results.length) throw new Error('No scenarios selected');
+    if (!only) {
+      const figures = pages.map(page => {
+        const variant = page === 'match-live' ? 'manual' : 'base';
+        const png = fs.readFileSync(path.join(out, `${page}-${variant}-theme-v2.png`)).toString('base64');
+        return `<figure><figcaption>${page} · V2 · 375px</figcaption><img width="375" height="724" src="data:image/png;base64,${png}"></figure>`;
+      }).join('');
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 1500, height: 1508, deviceScaleFactor: 1, mobile: false });
+      await evaluate(`document.open();document.write(${JSON.stringify('<!doctype html><style>html,body{margin:0}body{display:grid;grid-template-columns:repeat(4,375px)}figure{margin:0}figcaption{height:30px;line-height:30px;font:14px/30px sans-serif;text-align:center}img{display:block}</style>' + figures)});document.close();`);
+      await evaluate('Promise.all(Array.from(document.images).map(i=>i.decode()))');
+      const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+      fs.writeFileSync(path.join(out, 'all-8-pages.png'), Buffer.from(shot.data, 'base64'));
+    }
+    fs.writeFileSync(path.join(out, 'button-audit.json'), JSON.stringify(auditButtons(root), null, 2));
+    const failed = results.filter(r => r.errors.length);
+    Object.assign(manifest, { endedAt: new Date().toISOString(), count: results.length, failed: failed.length, baseScenes: results.filter(r => r.order === 'after' && (r.variant === 'base' || r.page === 'match-live' && r.variant === 'manual')).length });
+    fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
+    console.log(`RESULT ${results.length - failed.length}/${results.length} passed; ${manifest.baseScenes} base scenarios; evidence ${out}`);
+    process.exitCode = failed.length ? 1 : 0;
+  } finally {
+    try { await send('Browser.close'); } catch {} child.kill();
+    await new Promise(resolve => child.exitCode !== null ? resolve() : child.once('exit', resolve));
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+main().catch(e => { console.error(e.stack); process.exitCode = 1; });
