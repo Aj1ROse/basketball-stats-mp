@@ -7,11 +7,13 @@
       <view class="board-actions"><text class="board-btn" bindtap="onOpenDetail">数据表</text><text wx:if="{{isAdmin}}" class="board-btn finish" bindtap="onFinishMatch">结束</text></view>
     </view>
     <view class="clock-row">
-      <text class="clock {{match.clock.expired ? 'is-end' : ''}}">{{clockText}}</text>
-      <text class="clock-status {{match.clock.running ? 'running' : match.clock.pauseReason}}">{{clockStatus}}</text>
-      <view class="clock-controls" wx:if="{{isAdmin}}">
-        <button class="clock-start" disabled="{{match.clock.running || match.clock.expired}}" bindtap="onStartClock">{{match.clock.pauseReason === 'idle' ? '开球' : '继续'}}</button>
-        <button class="clock-stop" disabled="{{!match.clock.running}}" bindtap="onStopClock">停表</button>
+      <view class="clock-col">
+        <text class="clock {{match.clock.expired ? 'is-end' : ''}}">{{clockText}}</text>
+        <text class="clock-status {{match.clock.running ? 'running' : match.clock.pauseReason}}">{{clockStatus}}</text>
+      </view>
+      <view class="clock-side">
+        <view class="quarter-pills"><view wx:for="{{quarters}}" wx:key="*this" class="q-pill {{match.currentQuarter === item ? 'active' : ''}}" data-quarter="{{item}}" bindtap="onSwitchQuarter">{{item}}</view></view>
+        <text class="q-note">{{timeoutNote}}</text>
       </view>
     </view>
     <view class="board-scores">
@@ -25,13 +27,17 @@
         <view class="board-foul"><text>本节犯规</text><text class="foul-count">{{awayQuarterFouls}}/5</text><view class="foul-dots"><text wx:for="{{awayFoulDots}}" wx:key="index" class="foul-dot {{item ? 'on' : ''}}"></text></view><text wx:if="{{awayBonus}}" class="bonus-tag">BONUS</text></view>
       </view>
     </view>
+    <view class="timeup" wx:if="{{match.clock.expired}}"><text>本节时间到 · 00:00</text><text wx:if="{{isAdmin}}" class="next-quarter" bindtap="onNextQuarter">进入 {{nextQuarter}} ›</text></view>
+    <view class="ot-next" wx:if="{{!match.clock.expired && isOvertime && isAdmin}}" bindtap="onNextQuarter">下一加时 {{nextQuarter}} ›</view>
     <view class="timeout-row" wx:if="{{isAdmin}}">
       <view class="timeout-btn {{homeTimeout.remaining === 0 ? 'disabled' : ''}}" data-side="home" bindtap="onTimeout"><text>Ⅱ 主队暂停</text><text class="timeout-count">已用{{homeTimeout.totalUsed}} · 剩{{homeTimeout.remaining}}/{{homeTimeout.quota}}</text></view>
       <view class="timeout-btn {{awayTimeout.remaining === 0 ? 'disabled' : ''}}" data-side="away" bindtap="onTimeout"><text>Ⅱ 客队暂停</text><text class="timeout-count">已用{{awayTimeout.totalUsed}} · 剩{{awayTimeout.remaining}}/{{awayTimeout.quota}}</text></view>
     </view>
-    <view class="board-bar"><view class="quarter-pills"><view wx:for="{{quarters}}" wx:key="*this" class="q-pill {{match.currentQuarter === item ? 'active' : ''}}" data-quarter="{{item}}" bindtap="onSwitchQuarter">{{item}}</view></view><text class="q-note">{{timeoutNote}}</text></view>
-    <view class="timeup" wx:if="{{match.clock.expired}}"><text>本节时间到 · 00:00</text><text wx:if="{{isAdmin}}" class="next-quarter" bindtap="onNextQuarter">进入 {{nextQuarter}} ›</text></view>
-    <view class="ot-next" wx:if="{{!match.clock.expired && isOvertime && isAdmin}}" bindtap="onNextQuarter">下一加时 {{nextQuarter}} ›</view>
+    <!-- 方案 1：暂停行下方、board 最底行；双键位置随时钟状态保持稳定。 -->
+    <view class="clock-controls" wx:if="{{isAdmin}}">
+      <button class="clock-btn clock-start" disabled="{{match.clock.running || match.clock.expired}}" bindtap="onStartClock">▶ {{match.clock.running ? '计时中' : (match.clock.pauseReason === 'idle' ? '开球' : '继续')}}</button>
+      <button class="clock-btn clock-stop" disabled="{{!match.clock.running}}" bindtap="onStopClock">⏸ 停表</button>
+    </view>
   </view>
   <view class="team-tabs">
     <view class="team-tab {{activeSide === 'home' ? 'active-home' : ''}}" data-side="home" bindtap="onSwitchSide">主队 · {{match.homeTeam.name}}</view>
@@ -40,7 +46,7 @@
   <view class="section-box roster-box">
     <view class="roster-head">
       <view class="roster-summary"><text class="muted-xs">当前</text><block wx:if="{{selectedPlayer}}"><text class="sel-tag">{{selectedPlayer.teamSide === 'home' ? '主' : '客'}}</text><text class="sel-number">#{{selectedPlayer.number}}</text><text>{{selectedPlayer.pts}}分·<text class="p-pf">{{selectedPlayer.pf}}犯</text></text></block><text wx:else>未选择</text></view>
-      <text wx:if="{{isAdmin}}" class="undo-btn" bindtap="onUndoLast">↩ 撤销上一条</text><text wx:if="{{isAdmin}}" class="sub-btn" bindtap="onOpenSubstitution">⇄ 换人</text>
+      <text wx:if="{{isAdmin}}" class="sub-btn" bindtap="onOpenSubstitution">⇄ 换人</text>
     </view>
     <view class="player-grid">
       <view wx:for="{{activePlayers}}" wx:key="id" class="player-card {{selectedPlayerId === item.id ? (activeSide === 'home' ? 'selected-home' : 'selected-away') : ''}} {{item.isFouledOut ? 'banned' : ''}}" data-id="{{item.id}}" bindtap="onSelectPlayer" aria-label="#{{item.number}}，{{item.pf}}犯">
@@ -50,7 +56,7 @@
   </view>
   <!-- 记录面板：全部 13 键 -->
   <view class="section-box action-panel {{selectedPlayer.isFouledOut ? 'locked' : ''}}" wx:if="{{isAdmin}}">
-    <view class="section-head"><text class="section-label">记录事件</text><text class="muted-xs">选中号码后点按</text><text class="key-count">13 键</text></view>
+    <view class="section-head events-head"><text class="section-label">记录事件</text><text class="key-count">13 键</text><text class="muted-xs">选中号码后点按</text><text wx:if="{{isAdmin}}" class="undo-btn" bindtap="onUndoLast">↩ 撤销上一条</text></view>
     <!-- 投篮得分 6 键 -->
     <view class="shot-grid">
       <view class="act-btn act-make" data-type="2pm" bindtap="onRecordEvent">
@@ -104,8 +110,10 @@
       </view>
     </view>
 
-    <view class="lockbar" wx:if="{{selectedPlayer.isFouledOut}}">该球员已 5 犯离场，请点击换人</view>
-    <view class="flash-bar" wx:if="{{lastFlash}}">{{lastFlash}}</view>
+    <view class="action-feedback" wx:if="{{selectedPlayer.isFouledOut || lastFlash}}">
+      <view class="lockbar" wx:if="{{selectedPlayer.isFouledOut}}">该球员已 5 犯离场，请点击换人</view>
+      <view class="flash-bar" wx:if="{{lastFlash}}">{{lastFlash}}</view>
+    </view>
   </view>
   <view class="section-box stream-box">
     <view class="section-head"><text class="section-label">最近流水</text><text class="muted-xs">共 {{totalRecords}} 条 · × 删除</text></view>

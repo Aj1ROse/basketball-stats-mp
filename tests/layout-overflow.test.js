@@ -19,7 +19,7 @@ const variants = {
   index: ['base', 'long', 'empty'], schedule: ['base', 'staff', 'staff-full', 'empty'],
   leaderboard: ['base', 'long', 'modal', 'empty'], roster: ['base', 'expanded', 'long', 'logo', 'logo-busy', 'empty'],
   'match-setup': ['base', 'long', 'empty'],
-  'match-live': ['manual', 'idle', 'running', 'foul', 'ban', 'expired', 'sub', 'sub-add', 'sub-long', 'long', 'timeout', 'overtime'],
+  'match-live': ['manual', 'idle', 'running', 'foul', 'ban', 'expired', 'sub', 'sub-add', 'sub-long', 'long', 'timeout', 'overtime', 'stacked', 'late-q4', 'overtime-long'],
   'match-detail': ['base', 'long'], 'player-profile': ['base', 'long', 'edit', 'empty']
 };
 function detectBrowser() {
@@ -84,11 +84,12 @@ function measure() {
   const htmlWidth = document.documentElement.scrollWidth;
   if (htmlWidth > width) errors.push('document overflow: ' + htmlWidth + ' > ' + width);
   const core = document.querySelector('.action-panel');
-  let coreRect;
+  let coreRect, liveLayout;
   if (core) {
     coreRect = rect(core);
     if ([375, 390].includes(width) && coreRect.bottom > innerHeight + .5) errors.push('core below visible area: ' + coreRect.bottom + ' > ' + innerHeight);
-    for (const selector of ['.clock-row', '.timeout-row', '.roster-head', '.player-grid', '.shot-grid', '.other-grid']) {
+    for (const selector of ['.clock-row', '.clock-controls', '.quarter-pills', '.timeout-row', '.roster-head', '.events-head', '.player-grid', '.shot-grid', '.other-grid', '.action-feedback']) {
+      if (selector === '.action-feedback' && !document.querySelector(selector)) continue;
       const e = document.querySelector(selector), children = [...e.children].filter(visible);
       for (let i = 0; i < children.length; i++) for (let j = i + 1; j < children.length; j++) if (overlap(rect(children[i]), rect(children[j]))) errors.push('core siblings overlap: ' + selector);
       // Check text ink too: min-width:0 must not merely conceal overflowing labels.
@@ -98,6 +99,39 @@ function measure() {
       }
     }
     if (document.querySelectorAll('.act-btn').length !== 13) errors.push('13 event keys missing');
+    const find = selector => document.querySelector(selector);
+    const board = find('.board'), clockRow = find('.clock-row'), clockCol = find('.clock-col'), side = find('.clock-side');
+    const controlsRow = find('.clock-controls'), timeouts = find('.timeout-row'), quarters = find('.quarter-pills');
+    const buttons = [...controlsRow.querySelectorAll('button')], pills = [...quarters.children], undo = find('.undo-btn'), head = find('.events-head');
+    const singleLine = e => {
+      const range = document.createRange(); range.selectNodeContents(e);
+      return new Set([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0).map(r => Math.round(r.top))).size === 1;
+    };
+    if (controlsRow.parentElement !== board || board.lastElementChild !== controlsRow || controlsRow.previousElementSibling !== timeouts) errors.push('clock controls must be last board row after timeouts');
+    if (buttons.length !== 2) errors.push('clock controls must contain two buttons');
+    const row = rect(controlsRow), gap = parseFloat(getComputedStyle(controlsRow).columnGap), a = rect(buttons[0]), b = rect(buttons[1]);
+    if (Math.abs(a.width - b.width) > .1 || Math.abs(a.width + b.width + gap - row.width) > .1 || Math.abs(a.left - row.left) > .1 || Math.abs(b.right - row.right) > .1) errors.push('clock buttons do not equally fill row');
+    if (buttons.some(e => Math.abs(rect(e).height - 76 * width / 750) > .1)) errors.push('clock button height differs from 76rpx');
+    if (a.top < rect(timeouts).bottom || Math.abs(a.top - b.top) > .1) errors.push('clock buttons are not a single row below timeouts');
+    if (clockCol.parentElement !== clockRow || side.parentElement !== clockRow || quarters.parentElement !== side || rect(clockCol).right + 1 > rect(side).left) errors.push('quarters must fit to right of clock without collision');
+    if (pills.length !== 5 || pills.some(e => Math.abs(rect(e).top - rect(pills[0]).top) > .1 || !singleLine(e))) errors.push('quarter pills wrap or are missing');
+    for (const e of [find('.clock'), find('.clock-status'), find('.q-note')]) if (!singleLine(e)) errors.push('clock label wraps: ' + e.className);
+    if (rect(find('.clock-status')).top < rect(find('.clock')).bottom || rect(find('.q-note')).top < rect(quarters).bottom) errors.push('clock status or quota is not below its group');
+    if ([clockCol, side].some(e => rect(e).left < rect(clockRow).left - .5 || rect(e).right > rect(clockRow).right + .5 || e.scrollWidth > e.clientWidth + 1)) errors.push('clock group content overflows row');
+    if (undo.parentElement !== head || !head.closest('.action-panel') || find('.roster-head .undo-btn')) errors.push('undo must be in event header only');
+    if (Math.abs(rect(undo).right - rect(head).right) > .5 || rect(undo).bottom > rect(find('.shot-grid')).top) errors.push('undo must align to event header right above keys');
+    for (const e of head.children) if (!singleLine(e)) errors.push('event header text wraps: ' + e.className);
+    const enabled = buttons.find(e => !e.disabled);
+    if (enabled) {
+      const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--brand-fill);color:var(--on-brand)'; controlsRow.append(probe);
+      const expected = getComputedStyle(probe), actual = getComputedStyle(enabled);
+      if (actual.backgroundColor !== expected.backgroundColor || actual.backgroundImage !== expected.backgroundImage || actual.color !== expected.color) errors.push('enabled clock action lost brand highlight');
+      probe.remove();
+    }
+    liveLayout = { board: rect(board), clockRow: rect(clockRow), clockCol: rect(clockCol), clock: rect(find('.clock')), status: rect(find('.clock-status')),
+      clockSide: rect(side), quarters: pills.map(e => ({ label: e.textContent.trim(), ...rect(e) })), quota: { text: find('.q-note').textContent.trim(), ...rect(find('.q-note')) },
+      timeouts: rect(timeouts), controls: row, gap, buttons: buttons.map(e => ({ label: e.textContent.trim(), disabled: e.disabled, ...rect(e) })),
+      eventHeader: rect(head), undo: rect(undo), eventKeysBottom: Math.max(...[...document.querySelectorAll('.act-btn')].map(e => rect(e).bottom)), coreBottom: coreRect.bottom };
   }
   const app = document.querySelector('.app-root'), page = document.querySelector('page');
   const backgrounds = { root: getComputedStyle(app).backgroundColor, page: getComputedStyle(page).backgroundColor };
@@ -109,10 +143,10 @@ function measure() {
   const unclippedButtons = nativeButtons.map(e => ({ class: e.className, ...rect(e) }));
   for (const b of unclippedButtons) if (b.left < -.5 || b.right > width + .5) errors.push('button only safe through clipping: ' + b.class);
   saved.forEach(([e, style]) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style));
-  return { viewportWidth: width, viewportHeight: innerHeight, scrollWidth: htmlWidth, backgrounds, core: coreRect, boxes, unclippedButtons, errors: [...new Set(errors)] };
+  return { viewportWidth: width, viewportHeight: innerHeight, scrollWidth: htmlWidth, backgrounds, core: coreRect, liveLayout, boxes, unclippedButtons, errors: [...new Set(errors)] };
 }
 async function main() {
-  const browser = detectBrowser(), profile = fs.mkdtempSync(path.join(os.tmpdir(), 'cuit-chrome-'));
+  const browser = detectBrowser(), profile = fs.mkdtempSync(path.join(out, 'cuit-chrome-'));
   const { child, send } = launch(browser, profile);
   const results = [], manifest = { startedAt: new Date().toISOString(), root, node: process.version, browser, command: process.argv, adapter: 'Real WXML/production Page VM; view/text/picker/scroll-view semantics only; no wx native UI or physical device claims', scenarios: [] };
   try {
@@ -171,6 +205,8 @@ async function main() {
           if (page === 'match-live') {
             await click('.clock-start', d => assert.strictEqual(d.match.clock.running, true));
             await click('.clock-stop', d => assert.strictEqual(d.match.clock.pauseReason, 'manual'));
+            await click('[data-type="2pm"]', d => assert.strictEqual(d.homeScore, 2));
+            await click('.events-head .undo-btn', d => { assert.strictEqual(d.homeScore, 0); assert.strictEqual(d.match.events.length, 0); });
             await click('.sub-btn', d => assert.strictEqual(d.showSubModal, true));
             await click('[data-handler="onPickSubOut"]', d => assert.ok(d.subOutId));
             await click('[data-handler="onPickSubIn"]', d => assert.ok(d.subInId));
@@ -193,7 +229,12 @@ async function main() {
         if (width === 375 && order === 'after' && ((base && theme === 'theme-v2') || page === 'match-live' && variant === 'manual')) {
           const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
           fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.png`), Buffer.from(shot.data, 'base64'));
+          if (page === 'match-live') fs.writeFileSync(path.join(out, `after-match-live-${theme === 'theme-v1' ? 'v1' : 'v2'}.png`), Buffer.from(shot.data, 'base64'));
           fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.html`), html);
+        }
+        if (page === 'match-live' && width === 375 && order === 'after' && ['idle', 'running', 'stacked', 'overtime', 'overtime-long', 'late-q4'].includes(variant)) {
+          const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+          fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.png`), Buffer.from(shot.data, 'base64'));
         }
         if (result.errors.length && !fs.existsSync(path.join(out, id + '.png'))) {
           const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(path.join(out, id + '.png'), Buffer.from(shot.data, 'base64'));
@@ -202,6 +243,16 @@ async function main() {
       }
     }
     if (!results.length) throw new Error('No scenarios selected');
+    // Injection order must not change the physical clock geometry in any live state.
+    const dualOrder = [];
+    for (const after of results.filter(r => r.page === 'match-live' && r.order === 'after')) {
+      const before = results.find(r => r.id === after.id.replace(/-after$/, '-before'));
+      const equal = JSON.stringify(before.liveLayout) === JSON.stringify(after.liveLayout);
+      dualOrder.push({ page: after.page, variant: after.variant, width: after.width, theme: after.theme, equal });
+      if (!equal) after.errors.push('clock layout changes with style:v2 injection order');
+    }
+    fs.writeFileSync(path.join(out, 'live-dual-order.json'), JSON.stringify(dualOrder, null, 2));
+    fs.writeFileSync(path.join(out, 'measurements.json'), JSON.stringify(results, null, 2));
     if (!only) {
       const figures = pages.map(page => {
         const variant = page === 'match-live' ? 'manual' : 'base';
@@ -216,7 +267,7 @@ async function main() {
     }
     fs.writeFileSync(path.join(out, 'button-audit.json'), JSON.stringify(auditButtons(root), null, 2));
     const failed = results.filter(r => r.errors.length);
-    Object.assign(manifest, { endedAt: new Date().toISOString(), count: results.length, failed: failed.length, baseScenes: results.filter(r => r.order === 'after' && (r.variant === 'base' || r.page === 'match-live' && r.variant === 'manual')).length });
+    Object.assign(manifest, { endedAt: new Date().toISOString(), count: results.length, failed: failed.length, interactionCount: results.reduce((n, r) => n + r.interactions.length, 0), liveDualOrderPairs: dualOrder.length, baseScenes: results.filter(r => r.order === 'after' && (r.variant === 'base' || r.page === 'match-live' && r.variant === 'manual')).length });
     fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
     console.log(`RESULT ${results.length - failed.length}/${results.length} passed; ${manifest.baseScenes} base scenarios; evidence ${out}`);
     process.exitCode = failed.length ? 1 : 0;

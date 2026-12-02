@@ -195,11 +195,13 @@ function fixture(root, page, variant, theme) {
   p.onLoad?.({ id: liveId || 'match_seed_1', teamId: 'team_thunder', playerId: 'rp_3', scheduleId: variant === 'empty' ? '' : 'sch_seed_1' }); p.onShow?.();
   if (page === 'match-live') {
     if (variant === 'running') p.onStartClock();
-    if (variant === 'foul' || variant === 'ban') { for (let i = 0; i < (variant === 'ban' ? 5 : 1); i++) p.onRecordEvent(tap({ type: 'pf' })); }
-    if (variant === 'expired') { p.data.match.clock.remainingSeconds = 0; p.data.match.clock.expired = true; p.data.match.clock.pauseReason = 'expired'; storage.upsertMatch(p.data.match); p.loadAndCompute(); }
+    if (['foul', 'ban', 'stacked'].includes(variant)) { for (let i = 0; i < (variant === 'foul' ? 1 : 5); i++) p.onRecordEvent(tap({ type: 'pf' })); }
+    if (variant === 'expired' || variant === 'stacked') { p.data.match.clock.remainingSeconds = 0; p.data.match.clock.expired = true; p.data.match.clock.pauseReason = 'expired'; storage.upsertMatch(p.data.match); p.loadAndCompute(); }
     if (variant.startsWith('sub')) { p.onOpenSubstitution(); p.onPickSubOut(tap({ id: p.data.subCourt[0].id })); if (p.data.subBench[0]) p.onPickSubIn(tap({ id: p.data.subBench[0].id })); if (variant === 'sub-add') p.onOpenAddModal(); }
     if (variant === 'timeout') p.onTimeout(tap({ side: 'home' }));
     if (variant === 'overtime') p.onSwitchQuarter(tap({ quarter: 'OT2' }));
+    if (variant === 'overtime-long') p.onSwitchQuarter(tap({ quarter: 'OT12' }));
+    if (variant === 'late-q4') { p.onSwitchQuarter(tap({ quarter: 'Q4' })); p.data.match.clock.remainingSeconds = 120; storage.upsertMatch(p.data.match); p.loadAndCompute(); }
   }
   if (page === 'schedule' && variant.startsWith('staff')) { p.onOpenCreateModal(); if (variant === 'staff-full') p.setData({ 'form.referees': ['裁判张三', '裁判李四', '裁判王五'], 'form.scorers': ['记录员甲', '记录员乙'] }); }
   if (page === 'roster') {

@@ -2178,4 +2178,53 @@ v2Regression('V2 match staff storage: trim/deduplicate on reads and writes, reje
 // Keep the original 88 groups, then execute the style:v2 cascade gate over every button.
 const layoutAudit = require('./layout-support').staticGate(rootDir);
 console.log(`✓ Layout A: high-specificity reset, ${layoutAudit.length} WXML buttons in both injection orders, and app-root containment`);
-console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${regressionGroups - originalRegressionGroups} V2 groups + 1 layout group = ${8 + regressionGroups} total groups) ---`);
+const v3StartGroups = regressionGroups;
+regression('V3 structure: clock controls are the final board row immediately after team timeouts', () => {
+  const { parseWxml, walk, cssRules, specificity, compare } = require('./layout-support');
+  const tree = parseWxml(readSource('pages/match-live/match-live.wxml')), nodes = [];
+  walk(tree, n => nodes.push(n));
+  const has = (n, cls) => (n.attrs.class || '').split(/\s+/).includes(cls);
+  const board = nodes.find(n => has(n, 'board')), rows = board.children.filter(n => n.tag);
+  const controls = nodes.find(n => has(n, 'clock-controls'));
+  assert.strictEqual(controls.parent, board);
+  assert.strictEqual(rows.at(-1), controls);
+  assert.ok(has(rows.at(-2), 'timeout-row'));
+  assert.deepStrictEqual(controls.children.filter(n => n.tag).map(n => n.attrs.bindtap), ['onStartClock', 'onStopClock']);
+  const rule = cssRules(readSource('pages/match-live/match-live.wxss')).find(r => r.selector === '.app-root .clock-controls button.clock-btn');
+  assert.ok(rule && compare(specificity(rule.selector), [0, 2, 1]) >= 0);
+  for (const [key, value] of Object.entries({ flex: '1 1 0', width: '0', 'min-width': '0', height: '76rpx', 'white-space': 'nowrap' })) assert.strictEqual(rule.props[key], value);
+});
+regression('V3 structure: right-side quarters and FIBA note share the clock row; undo belongs to event header', () => {
+  const { parseWxml, walk } = require('./layout-support');
+  const nodes = []; walk(parseWxml(readSource('pages/match-live/match-live.wxml')), n => nodes.push(n));
+  const has = (n, cls) => (n.attrs.class || '').split(/\s+/).includes(cls), find = cls => nodes.find(n => has(n, cls));
+  assert.strictEqual(find('clock-col').parent, find('clock-row'));
+  assert.strictEqual(find('clock-side').parent, find('clock-row'));
+  assert.strictEqual(find('clock').parent, find('clock-col'));
+  assert.strictEqual(find('clock-status').parent, find('clock-col'));
+  assert.strictEqual(find('quarter-pills').parent, find('clock-side'));
+  assert.strictEqual(find('q-note').parent, find('clock-side'));
+  const undo = nodes.filter(n => n.attrs.bindtap === 'onUndoLast');
+  assert.strictEqual(undo.length, 1); assert.strictEqual(undo[0].parent, find('events-head'));
+  assert.ok(has(find('events-head').parent, 'action-panel'));
+  assert.ok(!find('roster-head').children.some(n => n.attrs?.bindtap === 'onUndoLast'));
+  assert.strictEqual(find('sub-btn').parent, find('roster-head'));
+});
+regression('V3 rendered states: idle, running, stopped, expired and dynamic overtime keep labels and bindings', () => {
+  const { fixture, parseWxml, walk } = require('./layout-support'), root = path.join(__dirname, '..');
+  for (const theme of ['theme-v1', 'theme-v2']) for (const [variant, label, startDisabled, stopDisabled] of [
+    ['idle', '开球', false, true], ['manual', '继续', false, true], ['running', '计时中', true, false], ['expired', '继续', true, true]
+  ]) {
+    const f = fixture(root, 'match-live', variant, theme), buttons = []; walk(parseWxml(f.html), n => { if (n.tag === 'button' && n.attrs.class.includes('clock-btn')) buttons.push(n); });
+    assert.strictEqual(buttons.length, 2);
+    assert.ok(buttons[0].children.some(n => n.text?.includes('▶ ' + label)));
+    assert.ok(buttons[1].children.some(n => n.text?.includes('⏸ 停表')));
+    assert.strictEqual('disabled' in buttons[0].attrs, startDisabled); assert.strictEqual('disabled' in buttons[1].attrs, stopDisabled);
+  }
+  for (const [variant, quarter] of [['overtime', 'OT2'], ['overtime-long', 'OT12']]) {
+    const f = fixture(root, 'match-live', variant, 'theme-v1');
+    assert.strictEqual(f.data.match.currentQuarter, quarter); assert.strictEqual(f.data.quarters.at(-1), quarter);
+    assert.strictEqual(f.data.quarters.length, 5); assert.ok(f.html.includes('data-quarter="' + quarter + '"'));
+  }
+});
+console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${v3StartGroups - originalRegressionGroups} V2 groups + 1 layout group + ${regressionGroups - v3StartGroups} V3 groups = ${8 + regressionGroups} total groups) ---`);
