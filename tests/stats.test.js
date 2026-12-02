@@ -2008,7 +2008,7 @@ v2Regression('V2 clock: all fouls and team timeouts stop timer with exact reason
   const p = livePage();
   p.onStartClock(); p.onRecordEvent(tap({ type: 'pf' })); assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.match.clock.pauseReason, 'foul');
   ['home', 'away'].forEach((side) => {
-    p.onStartClock(); p.onTimeout(tap({ side })); assert.strictEqual(timers.size, 0);
+    p.onStartClock(); p.onTimeout(tap({ side })); assert.strictEqual(timers.size, 1); assert.strictEqual(p._clockTimer, null);
     assert.strictEqual(p.data.match.clock.pauseReason, 'timeout_' + side);
     assert.strictEqual(p.data.clockStatus, side === 'home' ? '主队暂停' : '客队暂停');
   });
@@ -2134,7 +2134,8 @@ v2Regression('V2 timer isolation: each match resumes its own clock and timeout q
   const p2 = createTestPage('../pages/match-live/match-live'); p2.onLoad({ id: other.id }); p2.onShow();
   assert.strictEqual(p2.data.clockText, '10:00'); assert.strictEqual(p2.data.homeTimeout.remaining, 2);
   p2.onStartClock(); advance(10000); p2.onHide();
-  p.onShow(); assert.strictEqual(p.data.matchId, firstId); assert.strictEqual(p.data.clockText, '09:55'); assert.strictEqual(p.data.homeTimeout.remaining, 1); assert.strictEqual(timers.size, 0);
+  p.onShow(); assert.strictEqual(p.data.matchId, firstId); assert.strictEqual(p.data.clockText, '09:55'); assert.strictEqual(p.data.homeTimeout.remaining, 1); assert.strictEqual(timers.size, 1);
+  assert.strictEqual(p.data.timeoutCountdown.remainingSec, 50); p.onHide();
   p2.onShow(); assert.strictEqual(p2.data.clockText, '09:50'); assert.strictEqual(timers.size, 1); p2.onUnload();
 });
 
@@ -2227,4 +2228,87 @@ regression('V3 rendered states: idle, running, stopped, expired and dynamic over
     assert.strictEqual(f.data.quarters.length, 5); assert.ok(f.html.includes('data-quarter="' + quarter + '"'));
   }
 });
-console.log(`--- ALL TESTS PASSED (7 existing groups + ${businessRegressionGroups} business regression groups + ${themeGroups} theme groups + ${v3StartGroups - originalRegressionGroups} V2 groups + 1 layout group + ${regressionGroups - v3StartGroups} V3 groups = ${8 + regressionGroups} total groups) ---`);
+const countdownStartGroups = regressionGroups;
+v2Regression('Timeout pure functions: 60/10 constants, four states, ceil deadline, formatting and immutable inputs', ({ now }) => {
+  assert.strictEqual(stats.FIBA_TIMEOUT_SECONDS, 60); assert.strictEqual(stats.FIBA_TIMEOUT_WARN_SECONDS, 10);
+  assert.strictEqual(stats.advanceTimeoutCountdown(null).state, 'idle');
+  assert.strictEqual(stats.createTimeoutCountdown('invalid', now()).state, 'idle');
+  assert.strictEqual(stats.advanceTimeoutCountdown({ side: 'home', endsAt: NaN }).state, 'idle');
+  const c = stats.createTimeoutCountdown('home', now(), 'record'), before = clone(c);
+  assert.strictEqual(c.text, '01:00');
+  for (const [ms, seconds, state] of [[0,60,'counting'],[1,60,'counting'],[49000,11,'counting'],[50000,10,'warning'],[59000,1,'warning'],[60000,0,'expired'],[999999,0,'expired']]) {
+    const n = stats.advanceTimeoutCountdown(c, now() + ms);
+    assert.strictEqual(n.remainingSec, seconds); assert.strictEqual(n.state, state);
+    assert.strictEqual(n.text, stats.formatSeconds(seconds)); assert.strictEqual(n.endsAt, c.endsAt);
+  }
+  assert.deepStrictEqual(c, before); assert.strictEqual(stats.formatSeconds(-1), '00:00');
+});
+v2Regression('Timeout page: repeat same/opposite clicks reset deadline, spend quota, and never stack intervals or stale callbacks', ({ advance, timers }) => {
+  const p = livePage(); p.onStartClock(); advance(1200); p.onTimeout(tap({ side: 'home' }));
+  assert.strictEqual(p.data.match.clock.running, false); assert.strictEqual(p._clockTimer, null); assert.strictEqual(timers.size, 1);
+  const stale = [...timers.values()][0].fn, end = p.data.timeoutCountdown.endsAt;
+  advance(12000); assert.strictEqual(p.data.timeoutCountdown.text, '00:48');
+  p.onTimeout(tap({ side: 'home' })); assert.strictEqual(p.data.timeoutCountdown.text, '01:00'); assert.ok(p.data.timeoutCountdown.endsAt > end);
+  assert.strictEqual(p.data.homeTimeout.remaining, 0); assert.strictEqual(timers.size, 1);
+  const before = clone(p.data.timeoutCountdown); p.onTimeout(tap({ side: 'home' })); assert.deepStrictEqual(p.data.timeoutCountdown, before);
+  p.onTimeout(tap({ side: 'away' })); const current = clone(p.data); stale(); assert.deepStrictEqual(p.data, current);
+  assert.strictEqual(p.data.timeoutCountdown.side, 'away'); assert.strictEqual(timers.size, 1);
+  assert.strictEqual(p.data.match.timeouts.length, 3); assert.strictEqual(p.data.match.events.length, 0);
+  p.onDismissTimeout(); assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.timeoutCountdown.state, 'idle');
+  assert.strictEqual(p.data.awayTimeout.remaining, 1); assert.strictEqual(p.data.match.clock.running, false); p.onUnload();
+});
+v2Regression('Timeout page: warning/expired stop interval and leave main clock stopped until explicit continue', ({ advance, timers }) => {
+  const p = livePage(); p.onTimeout(tap({ side: 'home' })); advance(50000);
+  assert.strictEqual(p.data.timeoutCountdown.state, 'warning'); assert.strictEqual(p.data.timeoutCountdown.remainingSec, 10);
+  advance(10000); assert.strictEqual(p.data.timeoutCountdown.state, 'expired'); assert.strictEqual(p.data.timeoutCountdown.text, '00:00');
+  assert.strictEqual(timers.size, 0); assert.strictEqual(p.data.match.clock.running, false);
+  p.onStartClock(); assert.strictEqual(p.data.timeoutCountdown.state, 'idle'); assert.strictEqual(p.data.match.clock.running, true); assert.strictEqual(timers.size, 1); p.onUnload();
+});
+v2Regression('Timeout lifecycle: hide/show deadline compensation, repeated show, relaunch, background expiry and unloaded callbacks', ({ advance, timers }) => {
+  const p = livePage(); p.onTimeout(tap({ side: 'home' })); advance(12500); p.onHide(); assert.strictEqual(timers.size, 0);
+  advance(15000); p.onShow(); assert.strictEqual(p.data.timeoutCountdown.remainingSec, 33); assert.strictEqual(timers.size, 1);
+  p.onShow(); assert.strictEqual(timers.size, 1); p.onUnload(); assert.strictEqual(timers.size, 0);
+  advance(2500); const restored = createTestPage('../pages/match-live/match-live'); restored.onLoad({ id: p.data.matchId }); restored.onShow();
+  assert.strictEqual(restored.data.timeoutCountdown.remainingSec, 30); assert.strictEqual(restored.data.match.clock.running, false);
+  restored.onHide(); advance(40000); restored.onShow(); assert.strictEqual(restored.data.timeoutCountdown.state, 'expired'); assert.strictEqual(timers.size, 0);
+  restored.onUnload(); const before = clone(memoryStore); restored.onTimeout(tap({ side: 'away' })); restored.onDismissTimeout(); assert.deepStrictEqual(memoryStore, before);
+});
+v2Regression('Timeout cleanup: continue, quarter change, finish and latest timeout undo; unrelated records keep active timer', ({ timers }) => {
+  for (const action of ['continue', 'quarter', 'finish', 'undo', 'delete']) {
+    const p = livePage(); p.onTimeout(tap({ side: 'home' }));
+    if (action === 'continue') p.onStartClock();
+    if (action === 'quarter') p.onSwitchQuarter(tap({ quarter: 'Q2' }));
+    if (action === 'finish') p.onFinishMatch();
+    if (action === 'undo') p.onUndoLast();
+    if (action === 'delete') p.onDeleteEvent(tap({ id: p.data.match.timeouts[0].id, kind: 'timeout' }));
+    assert.strictEqual(p.data.timeoutCountdown.state, 'idle', action); assert.strictEqual(p._timeoutTimer, null);
+    assert.strictEqual(timers.size, action === 'continue' ? 1 : 0); p.onUnload();
+  }
+  const p = livePage(); p.onTimeout(tap({ side: 'home' })); const older = p.data.match.timeouts[0];
+  p.onTimeout(tap({ side: 'away' })); const c = clone(p.data.timeoutCountdown);
+  p.onRecordEvent(tap({ type: '2pm' })); p.onUndoLast(); assert.deepStrictEqual(p.data.timeoutCountdown, c);
+  p.onDeleteEvent(tap({ id: older.id, kind: 'timeout' })); assert.deepStrictEqual(p.data.timeoutCountdown, c); assert.strictEqual(timers.size, 1); p.onUnload();
+});
+v2Regression('Timeout guards: finished/no allowance/expired quarter/viewer cannot spend or start timers', ({ timers }) => {
+  const p = livePage(); p.data.match.status = 'finished'; storage.upsertMatch(p.data.match);
+  p.onTimeout(tap({ side: 'home' })); p.onStartClock(); assert.strictEqual(p.data.match.timeouts.length, 0); assert.strictEqual(timers.size, 0);
+  p.data.match.status = 'live'; p.data.match.clock.expired = true; p.data.match.clock.remainingSeconds = 0; p.onTimeout(tap({ side: 'home' })); assert.strictEqual(timers.size, 0);
+  p.onSwitchQuarter(tap({ quarter: 'Q2' })); auth.switchToViewer(); const before = clone(memoryStore);
+  p.onTimeout(tap({ side: 'home' })); p.onDismissTimeout(); assert.deepStrictEqual(memoryStore, before); assert.strictEqual(timers.size, 0); p.onUnload();
+});
+regression('Timeout static structure: real tap, semantic tokens, animated red state and UA button specificity', () => {
+  const { parseWxml, walk, cssRules, specificity, compare } = require('./layout-support');
+  const wxml = readSource('pages/match-live/match-live.wxml'), css = readSource('pages/match-live/match-live.wxss'), app = readSource('app.wxss');
+  const nodes = []; walk(parseWxml(wxml), n => nodes.push(n));
+  const capsule = nodes.find(n => (n.attrs.class || '').includes('timeout-timer'));
+  assert.strictEqual(capsule.attrs.bindtap, 'onDismissTimeout'); assert.strictEqual(capsule.attrs['aria-role'], 'button');
+  assert.ok(capsule.attrs['wx:if'].includes("!== 'idle'")); assert.ok(wxml.includes('timeoutCountdown.hint'));
+  assert.ok(css.includes('@keyframes timeout-flash') && css.includes('state-warning') && css.includes('ease-in-out infinite'));
+  assert.ok(!/#([\da-f]{3,8})\b|rgba?\(|hsla?\(|:\s*(?:red|white|black|transparent)\b/i.test(css.replace(/\/\*[\s\S]*?\*\//g, '')));
+  const tokens = cls => [...app.match(new RegExp('\\.' + cls + '\\s*\\{([^}]+)'))[1].matchAll(/(--timeout-[\w-]+):/g)].map(m => m[1]).sort();
+  assert.ok(tokens('theme-v1').length >= 12); assert.deepStrictEqual(tokens('theme-v1'), tokens('theme-v2'));
+  for (const m of css.matchAll(/var\((--timeout-[\w-]+)\)/g)) assert.ok(tokens('theme-v1').includes(m[1]));
+  const rule = cssRules(css).find(r => r.selector === '.app-root .clock-controls button.clock-btn');
+  assert.ok(compare(specificity(rule.selector), [0,2,1]) >= 0);
+});
+console.log(`--- ALL TESTS PASSED (${8 + regressionGroups} total groups; ${regressionGroups - countdownStartGroups} timeout countdown groups) ---`);

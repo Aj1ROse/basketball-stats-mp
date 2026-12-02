@@ -19,7 +19,7 @@ const variants = {
   index: ['base', 'long', 'empty'], schedule: ['base', 'staff', 'staff-full', 'empty'],
   leaderboard: ['base', 'long', 'modal', 'empty'], roster: ['base', 'expanded', 'long', 'logo', 'logo-busy', 'empty'],
   'match-setup': ['base', 'long', 'empty'],
-  'match-live': ['manual', 'idle', 'running', 'foul', 'ban', 'expired', 'sub', 'sub-add', 'sub-long', 'long', 'timeout', 'overtime', 'stacked', 'late-q4', 'overtime-long'],
+  'match-live': ['manual', 'idle', 'running', 'foul', 'ban', 'expired', 'sub', 'sub-add', 'sub-long', 'long', 'timeout', 'overtime', 'stacked', 'late-q4', 'overtime-long', 'countdown-home', 'countdown-warning', 'countdown-away', 'countdown-expired', 'stacked-timeout'],
   'match-detail': ['base', 'long'], 'player-profile': ['base', 'long', 'edit', 'empty']
 };
 function detectBrowser() {
@@ -38,7 +38,7 @@ function launch(browser, profile) {
   return { child, send };
 }
 function measure() {
-  const width = innerWidth, errors = [], boxes = [];
+  const width = innerWidth, errors = [], boxes = [], textClipping = [];
   const rect = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
   function paintedRect(e) {
     const r = rect(e);
@@ -100,6 +100,7 @@ function measure() {
     }
     if (document.querySelectorAll('.act-btn').length !== 13) errors.push('13 event keys missing');
     const find = selector => document.querySelector(selector);
+    const feedback = find('.action-feedback');
     const board = find('.board'), clockRow = find('.clock-row'), clockCol = find('.clock-col'), side = find('.clock-side');
     const controlsRow = find('.clock-controls'), timeouts = find('.timeout-row'), quarters = find('.quarter-pills');
     const buttons = [...controlsRow.querySelectorAll('button')], pills = [...quarters.children], undo = find('.undo-btn'), head = find('.events-head');
@@ -131,7 +132,31 @@ function measure() {
     liveLayout = { board: rect(board), clockRow: rect(clockRow), clockCol: rect(clockCol), clock: rect(find('.clock')), status: rect(find('.clock-status')),
       clockSide: rect(side), quarters: pills.map(e => ({ label: e.textContent.trim(), ...rect(e) })), quota: { text: find('.q-note').textContent.trim(), ...rect(find('.q-note')) },
       timeouts: rect(timeouts), controls: row, gap, buttons: buttons.map(e => ({ label: e.textContent.trim(), disabled: e.disabled, ...rect(e) })),
-      eventHeader: rect(head), undo: rect(undo), eventKeysBottom: Math.max(...[...document.querySelectorAll('.act-btn')].map(e => rect(e).bottom)), coreBottom: coreRect.bottom };
+      eventHeader: rect(head), undo: rect(undo), eventKeysBottom: Math.max(...[...document.querySelectorAll('.act-btn')].map(e => rect(e).bottom)), coreBottom: coreRect.bottom,
+      feedback: feedback ? { ...rect(feedback), marginTop: parseFloat(getComputedStyle(feedback).marginTop) } : null };
+    const timeoutButtons = [...timeouts.querySelectorAll('.timeout-btn')], capsule = find('.timeout-timer');
+    liveLayout.timeoutButtons = timeoutButtons.map(rect);
+    const ta = rect(timeoutButtons[0]), tb = rect(timeoutButtons[1]), tr = rect(timeouts);
+    if (Math.abs(ta.width - tb.width) > .1 || Math.abs(ta.left - tr.left) > .1 || Math.abs(tb.right - tr.right) > .1) errors.push('timeout buttons not symmetric');
+    if (capsule) {
+      const cr = rect(capsule), cs = getComputedStyle(capsule);
+      liveLayout.capsule = { ...cr, text: capsule.textContent.trim(), animationName: cs.animationName, animationDuration: cs.animationDuration, animationTimingFunction: cs.animationTimingFunction, animationIterationCount: cs.animationIterationCount };
+      if (Math.abs((cr.left + cr.right) / 2 - (tr.left + tr.right) / 2) > .1 || Math.abs(cr.height - tr.height) > .1 || cr.left < ta.right || cr.right > tb.left) errors.push('timeout capsule not centered or clipped');
+      if (capsule.classList.contains('state-expired') && (cs.animationName !== 'timeout-flash' || cs.animationDuration !== '1.2s' || cs.animationTimingFunction !== 'ease-in-out' || !capsule.getAnimations().length)) errors.push('timeout expired flash animation inactive');
+    }
+    for (const group of document.querySelectorAll('.timeout-row,.q-note,.action-feedback')) {
+      const walker = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode; if (!node.textContent.trim()) continue;
+        const range = document.createRange(); range.selectNodeContents(node); const ink = range.getBoundingClientRect();
+        for (let p = node.parentElement; p && p !== group.parentElement; p = p.parentElement) {
+          if (p.tagName === 'TEXT') continue; // Inline line boxes may be shorter than glyph ink; they do not clip it.
+          const pr = rect(p);
+          if (ink.left < pr.left - 1 || ink.right > pr.right + 1 || ink.top < pr.top - 1 || ink.bottom > pr.bottom + 1) { textClipping.push({ text: node.textContent.trim(), class: p.className, ink: { left: ink.left, right: ink.right }, parent: pr }); break; }
+        }
+      }
+    }
+    if (textClipping.length) errors.push('timeout/feedback text clipped: ' + JSON.stringify(textClipping));
   }
   const app = document.querySelector('.app-root'), page = document.querySelector('page');
   const backgrounds = { root: getComputedStyle(app).backgroundColor, page: getComputedStyle(page).backgroundColor };
@@ -143,7 +168,7 @@ function measure() {
   const unclippedButtons = nativeButtons.map(e => ({ class: e.className, ...rect(e) }));
   for (const b of unclippedButtons) if (b.left < -.5 || b.right > width + .5) errors.push('button only safe through clipping: ' + b.class);
   saved.forEach(([e, style]) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style));
-  return { viewportWidth: width, viewportHeight: innerHeight, scrollWidth: htmlWidth, backgrounds, core: coreRect, liveLayout, boxes, unclippedButtons, errors: [...new Set(errors)] };
+  return { viewportWidth: width, viewportHeight: innerHeight, scrollWidth: htmlWidth, horizontalOverflow: Math.max(0, htmlWidth - width), textClipping, backgrounds, core: coreRect, liveLayout, boxes, unclippedButtons, errors: [...new Set(errors)] };
 }
 async function main() {
   const browser = detectBrowser(), profile = fs.mkdtempSync(path.join(out, 'cuit-chrome-'));
@@ -203,6 +228,12 @@ async function main() {
             result.errors.push(...m.errors.map(e => 'after ' + action.handler + ': ' + e));
           }
           if (page === 'match-live') {
+            await click('.timeout-btn[data-side="home"]', d => { assert.strictEqual(d.timeoutCountdown.side, 'home'); assert.strictEqual(d.timeoutCountdown.text, '01:00'); assert.strictEqual(d.match.clock.running, false); assert.strictEqual(f.timerCount(), 1); });
+            await click('.timeout-btn[data-side="away"]', d => { assert.strictEqual(d.timeoutCountdown.side, 'away'); assert.strictEqual(d.timeoutCountdown.text, '01:00'); assert.strictEqual(d.match.timeouts.length, 2); assert.strictEqual(f.timerCount(), 1); });
+            await click('.timeout-timer', d => { assert.strictEqual(d.timeoutCountdown.state, 'idle'); assert.strictEqual(f.timerCount(), 0); });
+            await click('.timeout-btn[data-side="home"]', d => { assert.strictEqual(d.timeoutCountdown.side, 'home'); assert.strictEqual(f.timerCount(), 1); });
+            await click('.clock-start', d => { assert.strictEqual(d.timeoutCountdown.state, 'idle'); assert.strictEqual(d.match.clock.running, true); assert.strictEqual(f.timerCount(), 1); });
+            await click('.clock-stop', d => assert.strictEqual(f.timerCount(), 0));
             await click('.clock-start', d => assert.strictEqual(d.match.clock.running, true));
             await click('.clock-stop', d => assert.strictEqual(d.match.clock.pauseReason, 'manual'));
             await click('[data-type="2pm"]', d => assert.strictEqual(d.homeScore, 2));
@@ -236,6 +267,20 @@ async function main() {
           const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
           fs.writeFileSync(path.join(out, `${page}-${variant}-${theme}.png`), Buffer.from(shot.data, 'base64'));
         }
+        if (page === 'match-live' && order === 'after' && (width === 375 || width === 320 && theme === 'theme-v1' && variant === 'countdown-home')) {
+          const names = { 'countdown-home': theme === 'theme-v1' ? 'v1-counting' : null, 'countdown-warning': theme === 'theme-v1' ? 'v1-warn' : null, 'countdown-away': theme === 'theme-v2' ? 'v2-counting' : null, 'countdown-expired': theme === 'theme-v1' ? 'v1-expired-flash' : 'v2-expired-flash', 'stacked-timeout': theme === 'theme-v1' ? 'v1-stacked-with-timeout' : null };
+          const name = width === 320 ? 'v1-320-counting' : names[variant];
+          if (name) {
+            // Sample the running native CSS animation at both ends, then capture its red peak.
+            if (variant === 'countdown-expired') {
+              result.flashSamples = await evaluate(`(()=>{const e=document.querySelector('.timeout-timer'), a=e.getAnimations()[0];a.pause();const sample=t=>{a.currentTime=t;const s=getComputedStyle(e);return {background:s.backgroundColor,border:s.borderColor,shadow:s.boxShadow}};const low=sample(0),peak=sample(600);return {low,peak}})()`);
+              assert.notDeepStrictEqual(result.flashSamples.low, result.flashSamples.peak, 'red pulse must change actual rendered properties');
+            }
+            const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+            const verified = path.join(out, 'verified'); fs.mkdirSync(verified, { recursive: true });
+            fs.writeFileSync(path.join(verified, name + '.png'), Buffer.from(shot.data, 'base64'));
+          }
+        }
         if (result.errors.length && !fs.existsSync(path.join(out, id + '.png'))) {
           const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(path.join(out, id + '.png'), Buffer.from(shot.data, 'base64'));
         }
@@ -252,6 +297,26 @@ async function main() {
       if (!equal) after.errors.push('clock layout changes with style:v2 injection order');
     }
     fs.writeFileSync(path.join(out, 'live-dual-order.json'), JSON.stringify(dualOrder, null, 2));
+    const rowHeights = [];
+    for (const r of results.filter(r => r.page === 'match-live')) {
+      const idle = results.find(i => i.page === r.page && i.variant === 'idle' && i.width === r.width && i.theme === r.theme && i.order === r.order);
+      if (!idle) continue;
+      const delta = r.liveLayout.timeouts.height - idle.liveLayout.timeouts.height;
+      rowHeights.push({ id: r.id, rowHeight: r.liveLayout.timeouts.height, idleRowHeight: idle.liveLayout.timeouts.height, delta });
+      if (Math.abs(delta) > .01) r.errors.push('timeout row height changed from idle: ' + delta);
+    }
+    fs.writeFileSync(path.join(out, 'timeout-row-heights.json'), JSON.stringify(rowHeights, null, 2));
+    const coreHeightCauses = [];
+    for (const active of results.filter(r => r.page === 'match-live' && ['countdown-home', 'countdown-warning', 'countdown-away', 'countdown-expired', 'stacked-timeout'].includes(r.variant))) {
+      const idle = results.find(r => r.page === active.page && r.variant === 'idle' && r.width === active.width && r.theme === active.theme && r.order === active.order);
+      if (!idle) continue;
+      const a = active.liveLayout, b = idle.liveLayout, delta = a.coreBottom - b.coreBottom;
+      const feedbackAddition = a.feedback.height + a.feedback.marginTop;
+      const stable = ['board', 'timeouts', 'controls', 'eventHeader'].every(k => JSON.stringify(a[k]) === JSON.stringify(b[k])) && a.eventKeysBottom === b.eventKeysBottom;
+      coreHeightCauses.push({ id: active.id, idleCoreBottom: b.coreBottom, activeCoreBottom: a.coreBottom, delta, feedbackHeight: a.feedback.height, feedbackMarginTop: a.feedback.marginTop, feedbackAddition, boardAndRowsUnchanged: stable });
+      if (!stable || Math.abs(delta - feedbackAddition) > .02) active.errors.push('core height delta must come only from existing feedback strip');
+    }
+    fs.writeFileSync(path.join(out, 'core-height-causes.json'), JSON.stringify(coreHeightCauses, null, 2));
     fs.writeFileSync(path.join(out, 'measurements.json'), JSON.stringify(results, null, 2));
     if (!only) {
       const figures = pages.map(page => {

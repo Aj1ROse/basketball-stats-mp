@@ -164,10 +164,11 @@ function staticGate(root) {
   return audit;
 }
 function fixture(root, page, variant, theme) {
-  const memory = {}, native = [], cache = new Map(); let definition;
+  const memory = {}, native = [], cache = new Map(), timers = new Map(); let definition, timerId = 0, now = Date.parse('2026-12-01T10:00:00Z');
   const wx = new Proxy({ getStorageSync: k => memory[k], setStorageSync: (k, v) => { memory[k] = v; } }, { get: (t, k) => t[k] || (o => { native.push({ method: k, options: o }); }) });
-  class TestDate extends Date { constructor(...args) { super(...(args.length ? args : ['2026-12-01T10:00:00Z'])); } static now() { return new TestDate().getTime(); } }
-  const context = vm.createContext({ wx, Page: d => { definition = d; }, console, Date: TestDate, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {} });
+  class TestDate extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
+  const advance = ms => { now += ms; [...timers.values()].forEach(fn => fn()); };
+  const context = vm.createContext({ wx, Page: d => { definition = d; }, console, Date: TestDate, setInterval: fn => { const id = ++timerId; timers.set(id, fn); return id; }, clearInterval: id => timers.delete(id), setTimeout: () => 1, clearTimeout() {} });
   function load(file) {
     file = path.resolve(file); if (!path.extname(file)) file += '.js';
     if (cache.has(file)) return cache.get(file).exports;
@@ -199,6 +200,17 @@ function fixture(root, page, variant, theme) {
     if (variant === 'expired' || variant === 'stacked') { p.data.match.clock.remainingSeconds = 0; p.data.match.clock.expired = true; p.data.match.clock.pauseReason = 'expired'; storage.upsertMatch(p.data.match); p.loadAndCompute(); }
     if (variant.startsWith('sub')) { p.onOpenSubstitution(); p.onPickSubOut(tap({ id: p.data.subCourt[0].id })); if (p.data.subBench[0]) p.onPickSubIn(tap({ id: p.data.subBench[0].id })); if (variant === 'sub-add') p.onOpenAddModal(); }
     if (variant === 'timeout') p.onTimeout(tap({ side: 'home' }));
+    if (variant.startsWith('countdown-') || variant === 'stacked-timeout') {
+      if (variant === 'stacked-timeout') {
+        for (const side of ['home', 'away']) {
+          p.onSwitchSide(tap({ side }));
+          for (let i = 0; i < 5; i++) p.onRecordEvent(tap({ type: 'pf' }));
+        }
+        p.onSwitchSide(tap({ side: 'home' }));
+      }
+      p.onTimeout(tap({ side: variant.includes('away') ? 'away' : 'home' }));
+      advance(variant.includes('warning') ? 51000 : variant.includes('expired') ? 60000 : variant.includes('away') ? 25000 : 12000);
+    }
     if (variant === 'overtime') p.onSwitchQuarter(tap({ quarter: 'OT2' }));
     if (variant === 'overtime-long') p.onSwitchQuarter(tap({ quarter: 'OT12' }));
     if (variant === 'late-q4') { p.onSwitchQuarter(tap({ quarter: 'Q4' })); p.data.match.clock.remainingSeconds = 120; storage.upsertMatch(p.data.match); p.loadAndCompute(); }
@@ -211,13 +223,14 @@ function fixture(root, page, variant, theme) {
   if (page === 'leaderboard' && variant === 'modal') p.onOpenPlayer(tap({ index: 0 }));
   if (page === 'player-profile' && variant === 'edit') p.onOpenEdit();
   const data = JSON.parse(JSON.stringify(p.data));
-  return { route, data, native, html: renderWxml(root, route, data), dispatch(action) {
+  return { route, data, native, html: renderWxml(root, route, data), timerCount: () => timers.size, advance(ms) { advance(ms); return this.refresh(); }, refresh() {
+    this.data = JSON.parse(JSON.stringify(p.data)); this.html = renderWxml(root, route, this.data); return this.data;
+  }, dispatch(action) {
     assert.strictEqual(typeof p[action.handler], 'function', 'Unknown Page handler ' + action.handler);
     p[action.handler]({ currentTarget: { dataset: action.dataset }, detail: action.detail || {} });
-    this.data = JSON.parse(JSON.stringify(p.data)); this.html = renderWxml(root, route, this.data);
-    return this.data;
+    return this.refresh();
   } };
 }
 // Only component semantics, no business geometry. rpx conversion happens separately.
-const ADAPTER = `html,body{margin:0;padding:0;width:100%;min-height:100%;}page,view,scroll-view,picker{display:block;}page{min-height:100vh;}text{display:inline;}input{display:block;background:transparent;border:0;font:inherit;}button{font-family:inherit;border:0;}scroll-view[data-scroll="x"]{overflow-x:auto;}scroll-view[data-scroll="y"]{overflow-y:auto;}img{display:block;object-fit:cover;}*{animation-duration:0s!important;transition-duration:0s!important;}`;
+const ADAPTER = `html,body{margin:0;padding:0;width:100%;min-height:100%;}page,view,scroll-view,picker{display:block;}page{min-height:100vh;}text{display:inline;}input{display:block;background:transparent;border:0;font:inherit;}button{font-family:inherit;border:0;}scroll-view[data-scroll="x"]{overflow-x:auto;}scroll-view[data-scroll="y"]{overflow-y:auto;}img{display:block;object-fit:cover;}*{transition-duration:0s!important;}`;
 module.exports = { DEFAULTS, ADAPTER, read, parseWxml, walk, renderWxml, cssRules, specificity, compare, matches, cascade, auditButtons, staticGate, fixture };

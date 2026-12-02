@@ -13,7 +13,7 @@
       </view>
       <view class="clock-side">
         <view class="quarter-pills"><view wx:for="{{quarters}}" wx:key="*this" class="q-pill {{match.currentQuarter === item ? 'active' : ''}}" data-quarter="{{item}}" bindtap="onSwitchQuarter">{{item}}</view></view>
-        <text class="q-note">{{timeoutNote}}</text>
+        <text class="q-note">{{timeoutCountdown.state === 'idle' ? timeoutNote : timeoutCountdown.hint}}</text>
       </view>
     </view>
     <view class="board-scores">
@@ -30,8 +30,9 @@
     <view class="timeup" wx:if="{{match.clock.expired}}"><text>本节时间到 · 00:00</text><text wx:if="{{isAdmin}}" class="next-quarter" bindtap="onNextQuarter">进入 {{nextQuarter}} ›</text></view>
     <view class="ot-next" wx:if="{{!match.clock.expired && isOvertime && isAdmin}}" bindtap="onNextQuarter">下一加时 {{nextQuarter}} ›</view>
     <view class="timeout-row" wx:if="{{isAdmin}}">
-      <view class="timeout-btn {{homeTimeout.remaining === 0 ? 'disabled' : ''}}" data-side="home" bindtap="onTimeout"><text>Ⅱ 主队暂停</text><text class="timeout-count">已用{{homeTimeout.totalUsed}} · 剩{{homeTimeout.remaining}}/{{homeTimeout.quota}}</text></view>
-      <view class="timeout-btn {{awayTimeout.remaining === 0 ? 'disabled' : ''}}" data-side="away" bindtap="onTimeout"><text>Ⅱ 客队暂停</text><text class="timeout-count">已用{{awayTimeout.totalUsed}} · 剩{{awayTimeout.remaining}}/{{awayTimeout.quota}}</text></view>
+      <view class="timeout-btn {{homeTimeout.remaining === 0 ? 'disabled' : ''}} {{timeoutCountdown.side === 'home' ? 'armed-home' : ''}}" data-side="home" bindtap="onTimeout" aria-role="button"><text>Ⅱ 主队暂停</text><text class="timeout-count">{{timeoutCountdown.state === 'idle' ? '已用' + homeTimeout.totalUsed + ' · ' : ''}}剩{{homeTimeout.remaining}}/{{homeTimeout.quota}}</text></view>
+      <view wx:if="{{timeoutCountdown.state !== 'idle'}}" class="timeout-timer side-{{timeoutCountdown.side}} state-{{timeoutCountdown.state}}" bindtap="onDismissTimeout" aria-role="button" aria-label="{{timeoutCountdown.side === 'home' ? '主队' : '客队'}}暂停 {{timeoutCountdown.text}}，轻触结束"><text class="tt-side">{{timeoutCountdown.side === 'home' ? '主' : '客'}}</text><text class="tt-time">{{timeoutCountdown.text}}</text></view>
+      <view class="timeout-btn {{awayTimeout.remaining === 0 ? 'disabled' : ''}} {{timeoutCountdown.side === 'away' ? 'armed-away' : ''}}" data-side="away" bindtap="onTimeout" aria-role="button"><text>Ⅱ 客队暂停</text><text class="timeout-count">{{timeoutCountdown.state === 'idle' ? '已用' + awayTimeout.totalUsed + ' · ' : ''}}剩{{awayTimeout.remaining}}/{{awayTimeout.quota}}</text></view>
     </view>
     <!-- 方案 1：暂停行下方、board 最底行；双键位置随时钟状态保持稳定。 -->
     <view class="clock-controls" wx:if="{{isAdmin}}">

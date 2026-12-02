@@ -12,6 +12,7 @@ Page({
     homeScore: 0, awayScore: 0, homeQuarterFouls: 0, awayQuarterFouls: 0,
     homeBonus: false, awayBonus: false, homeFoulDots: [], awayFoulDots: [],
     homeTimeout: {}, awayTimeout: {}, clockText: '10:00', clockStatus: '待开球',
+    timeoutCountdown: stats.advanceTimeoutCountdown(null),
     nextQuarter: 'Q2', isOvertime: false, timeoutNote: '', activePlayers: [], recentEvents: [], totalRecords: 0, lastFlash: '',
     showSubModal: false, subOutId: '', subInId: '', subCourt: [], subBench: [],
     showAddModal: false, newPlayerNum: '', newPlayerName: ''
@@ -24,16 +25,37 @@ Page({
   },
   onShow() {
     theme.syncPageTheme(this, {});
-    this.clearClockTimer(); this._visible = true;
+    this.clearClockTimer(); this.clearTimeoutTimer(); this._visible = true;
     this.setData({ isAdmin: auth.isAdmin() });
     if (!auth.isAdmin()) {
       toast('普通用户仅支持查看战报');
       wx.redirectTo({ url: `/pages/match-detail/match-detail?id=${this.data.matchId}` }); return;
     }
-    this.loadAndCompute(); this.mountClockTimer();
+    this.loadAndCompute(); this.mountClockTimer(); this.mountTimeoutTimer();
   },
-  onHide() { this.releaseClock(); this._visible = false; },
-  onUnload() { this.releaseClock(); this._visible = false; this._unloaded = true; },
+  onHide() { this.clearTimeoutTimer(); this.releaseClock(); this._visible = false; },
+  onUnload() { this.clearTimeoutTimer(); this.releaseClock(); this._visible = false; this._unloaded = true; },
+  clearTimeoutTimer() {
+    this._timeoutGeneration = (this._timeoutGeneration || 0) + 1;
+    if (this._timeoutTimer !== undefined && this._timeoutTimer !== null) clearInterval(this._timeoutTimer);
+    this._timeoutTimer = null;
+  },
+  mountTimeoutTimer() {
+    this.clearTimeoutTimer();
+    if (!auth.isAdmin() || this._unloaded || this._visible === false || !this.data.match || this.data.match.status !== 'live' || !['counting', 'warning'].includes(this.data.timeoutCountdown.state)) return;
+    const generation = this._timeoutGeneration;
+    this._timeoutTimer = setInterval(() => {
+      if (generation !== this._timeoutGeneration) return;
+      if (!auth.isAdmin() || this._unloaded || this._visible === false) { this.clearTimeoutTimer(); return; }
+      this.loadAndCompute();
+      if (!['counting', 'warning'].includes(this.data.timeoutCountdown.state)) this.clearTimeoutTimer();
+    }, 250);
+  },
+  onDismissTimeout() {
+    if (!auth.requireAdmin('结束暂停计时') || this._unloaded || !this.data.match) return;
+    this.clearTimeoutTimer();
+    this.persist({ ...this.currentClockMatch(), timeoutCountdown: null });
+  },
   clearClockTimer() {
     if (this._clockTimer !== undefined && this._clockTimer !== null) clearInterval(this._clockTimer);
     this._clockTimer = null;
@@ -63,7 +85,7 @@ Page({
   },
   loadAndCompute() {
     const raw = storage.getMatchById(this.data.matchId);
-    if (!raw) { this.clearClockTimer(); toast('比赛不存在'); return; }
+    if (!raw) { this.clearClockTimer(); this.clearTimeoutTimer(); this.setData({ timeoutCountdown: stats.advanceTimeoutCountdown(null) }); toast('比赛不存在'); return; }
     const match = stats.normalizeLiveMatch(raw);
     match.clock = stats.advanceClock(match.clock, Date.now());
     if (auth.isAdmin() && JSON.stringify(match) !== JSON.stringify(raw)) storage.upsertMatch(match);
@@ -81,7 +103,7 @@ Page({
       const out = computed.playerMap[r.outPlayerId], incoming = computed.playerMap[r.inPlayerId];
       return { ...r, who: team.name, label: `#${out ? out.number : '?'} 下 → #${incoming ? incoming.number : '?'} 上`, tone: 'sub', timeText: this.formatSeconds(r.clockSeconds) };
     });
-    this.setData({ match, activePlayers, selectedPlayerId, selectedPlayer: computed.playerMap[selectedPlayerId] || null,
+    this.setData({ match, timeoutCountdown: match.timeoutCountdown, activePlayers, selectedPlayerId, selectedPlayer: computed.playerMap[selectedPlayerId] || null,
       homeScore: computed.homeScore, awayScore: computed.awayScore,
       homeQuarterFouls: fouls.home, awayQuarterFouls: fouls.away,
       homeBonus: fouls.home >= 5, awayBonus: fouls.away >= 5,
@@ -94,8 +116,7 @@ Page({
     if (this.data.showSubModal) this.syncSubChoices(computed);
   },
   formatSeconds(seconds) {
-    const s = Math.max(0, Math.floor(Number(seconds) || 0));
-    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    return stats.formatSeconds(seconds);
   },
   persist(match, flash) {
     if (!auth.isAdmin() || this._unloaded) return;
@@ -113,8 +134,9 @@ Page({
   },
   onStartClock() {
     if (!auth.requireAdmin('开球计时') || this._unloaded) return;
-    const match = this.currentClockMatch(); if (!match) return;
+    const match = this.currentClockMatch(); if (!match || match.status !== 'live') return;
     if (match.clock.expired || match.clock.remainingSeconds <= 0) { toast('本节时间到，请切换至下一节'); return; }
+    this.clearTimeoutTimer(); match.timeoutCountdown = null;
     if (!match.clock.running) match.clock = { ...match.clock, running: true, pauseReason: '', updatedAt: Date.now() };
     this.persist(match); this.mountClockTimer();
   },
@@ -128,7 +150,7 @@ Page({
     if (!auth.requireAdmin('切换节次') || this._unloaded) return;
     const q = e.currentTarget.dataset.quarter, match = this.data.match;
     if (!match || !stats.isQuarter(q) || q === match.currentQuarter) return;
-    this.clearClockTimer(); this.persist({ ...match, currentQuarter: q, clock: stats.createClock(q) }, `已切换至 ${q} · 待开球`);
+    this.clearClockTimer(); this.clearTimeoutTimer(); this.persist({ ...match, timeoutCountdown: null, currentQuarter: q, clock: stats.createClock(q) }, `已切换至 ${q} · 待开球`);
   },
   onNextQuarter() {
     if (!auth.requireAdmin('进入下一节') || this._unloaded || !this.data.match) return;
@@ -137,13 +159,17 @@ Page({
   onTimeout(e) {
     if (!auth.requireAdmin('球队暂停') || this._unloaded) return;
     const { side } = e.currentTarget.dataset; if (!['home', 'away'].includes(side)) return;
-    const match = this.currentClockMatch(); if (!match) return;
+    const match = this.currentClockMatch(); if (!match || match.status !== 'live') return;
     if (match.clock.expired) { this.persist(match); toast('本节时间到，请切换至下一节'); return; }
     const state = stats.getTimeoutState(match, side);
     if (state.remaining === 0) { this.persist(match); toast(state.message); return; }
-    match.timeouts = [...match.timeouts, { ...this.recordMeta(match, 'timeout'), teamSide: side }];
+    const record = { ...this.recordMeta(match, 'timeout'), teamSide: side };
+    this.clearTimeoutTimer();
+    match.timeouts = [...match.timeouts, record];
+    match.timeoutCountdown = stats.createTimeoutCountdown(side, Date.now(), record.id);
     match.clock = { ...match.clock, running: false, pauseReason: `timeout_${side}` };
     this.persist(match, `${side === 'home' ? '主队' : '客队'}暂停 · 剩余 ${state.remaining - 1} 次`);
+    this.mountTimeoutTimer();
   },
   onSwitchSide(e) {
     const side = e.currentTarget.dataset.side;
@@ -175,6 +201,9 @@ Page({
     if (!auth.requireAdmin('撤销记录') || this._unloaded) return;
     try {
       const next = stats.removeTimelineRecord(this.data.match, record), meta = stats.EVENT_MAP[record.type];
+      if (record.kind === 'timeout' && this.data.timeoutCountdown.recordId === record.id) {
+        this.clearTimeoutTimer(); next.timeoutCountdown = null;
+      }
       this.persist(next, `已撤销：${record.quarter || ''} ${record.kind === 'event' ? meta ? meta.label : '无效记录' : record.kind === 'timeout' ? '球队暂停' : '换人'}`);
     } catch (err) { toast(err.message); }
   },
@@ -200,7 +229,7 @@ Page({
       if (!res.confirm || this._unloaded || !auth.requireAdmin('结束比赛')) return;
       const match = this.currentClockMatch();
       match.status = 'finished'; match.clock = { ...match.clock, running: false, pauseReason: 'finished' };
-      this.clearClockTimer(); this.persist(match);
+      this.clearClockTimer(); this.clearTimeoutTimer(); match.timeoutCountdown = null; this.persist(match);
       wx.redirectTo({ url: `/pages/match-detail/match-detail?id=${match.id}` });
     } });
   },

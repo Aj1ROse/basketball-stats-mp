@@ -2,6 +2,26 @@ const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4', 'OT'];
 const FOUL_OUT_LIMIT = 5;
 const FOUL_OUT_MESSAGE = '该球员已 5 犯离场，请点击换人';
 const LAST_TWO_TIMEOUT_MESSAGE = 'FIBA 规则：第 4 节最后 2 分钟最多使用 2 次暂停';
+const FIBA_TIMEOUT_SECONDS = 60;
+const FIBA_TIMEOUT_WARN_SECONDS = 10;
+
+function formatSeconds(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+// The deadline is authoritative, including after a delayed callback or backgrounding.
+function advanceTimeoutCountdown(countdown, now = Date.now()) {
+  if (!countdown || !['home', 'away'].includes(countdown.side) || !Number.isFinite(countdown.endsAt)) {
+    return { side: '', remainingSec: 0, endsAt: 0, recordId: '', state: 'idle', text: '00:00', hint: '' };
+  }
+  const remainingSec = Math.max(0, Math.min(FIBA_TIMEOUT_SECONDS, Math.ceil((countdown.endsAt - now) / 1000)));
+  const state = remainingSec === 0 ? 'expired' : remainingSec <= FIBA_TIMEOUT_WARN_SECONDS ? 'warning' : 'counting';
+  return { side: countdown.side, endsAt: countdown.endsAt, recordId: countdown.recordId || '', remainingSec, state,
+    text: formatSeconds(remainingSec), hint: state === 'expired' ? '暂停结束 · 点继续开球' : state === 'warning' ? '剩 10 秒 · 准备开球' : '暂停计时 · 轻触胶囊结束' };
+}
+function createTimeoutCountdown(side, now = Date.now(), recordId = '') {
+  return advanceTimeoutCountdown({ side, endsAt: now + FIBA_TIMEOUT_SECONDS * 1000, recordId }, now);
+}
 
 function isQuarter(q) {
   return typeof q === 'string' && (/^Q[1-4]$/.test(q) || /^OT(?:[2-9]|[1-9]\d+)?$/.test(q));
@@ -57,6 +77,7 @@ function normalizeLiveMatch(match, now = Date.now()) {
   }
   const onCourt = normalizeOnCourt(match, match.onCourt);
   return { ...match, currentQuarter: quarter, clock, onCourt,
+    timeoutCountdown: advanceTimeoutCountdown(match.status === 'finished' ? null : match.timeoutCountdown, now),
     initialOnCourt: normalizeOnCourt(match, match.initialOnCourt || onCourt),
     timeouts: Array.isArray(match.timeouts) ? match.timeouts : [],
     substitutions: Array.isArray(match.substitutions) ? match.substitutions : [] };
@@ -801,6 +822,7 @@ function formatScheduleCountdown(dateStr, timeStr, nowMs = Date.now()) {
 }
 
 module.exports = {
+  FIBA_TIMEOUT_SECONDS, FIBA_TIMEOUT_WARN_SECONDS, formatSeconds, createTimeoutCountdown, advanceTimeoutCountdown,
   FOUL_OUT_LIMIT, FOUL_OUT_MESSAGE, LAST_TWO_TIMEOUT_MESSAGE, isQuarter, quarterOrder,
   quarterDuration, nextQuarter, isFouledOut, createClock, advanceClock, normalizeOnCourt,
   normalizeLiveMatch, getTimeoutState, canRecordPlayerEvent, timeline, nextSequence,
